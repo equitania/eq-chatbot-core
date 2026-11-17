@@ -86,6 +86,26 @@ def test_string_error_body_is_surfaced(wire_server):
         _provider(wire_server).chat_completion(MSG, model="gpt-x")
 
 
+def test_error_body_without_message_is_surfaced(wire_server):
+    """A gateway body with `detail` instead of `error.message` (openai >= 3.38.0 drops it)."""
+    from eq_chatbot_core.providers.base import ProviderError
+
+    wire_server.expect("POST", "/v1/chat/completions", Reply(500, {"detail": "gateway says no"}))
+    with pytest.raises(ProviderError, match="gateway says no") as info:
+        _provider(wire_server).chat_completion(MSG, model="gpt-x")
+    assert str(info.value).count("gateway says no") == 1
+
+
+def test_error_message_is_not_repeated(wire_server):
+    """The SDK already carries `error.message`; the body text must not be appended twice."""
+    from eq_chatbot_core.providers.base import ProviderError
+
+    wire_server.expect("POST", "/v1/chat/completions", Reply(500, {"error": {"message": "boom"}}))
+    with pytest.raises(ProviderError) as info:
+        _provider(wire_server).chat_completion(MSG, model="gpt-x")
+    assert str(info.value).count("boom") == 1
+
+
 def test_list_models_error_is_provider_error(wire_server):
     from eq_chatbot_core.providers.base import AuthenticationError
 

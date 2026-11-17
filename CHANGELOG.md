@@ -5,6 +5,12 @@ All notable changes to eq-chatbot-core will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.1] - 2026-11-17
+
+### Fixed
+
+- The provider's own error text is no longer lost. Since `openai` 3.38.0 the SDK formats an `APIStatusError` from `error.message` alone, so a gateway that answers with a plain string (`{"error": "…"}`) or with `detail` instead of `message` left only `Error code: 500`. The OpenAI-compatible providers now append the body text when the SDK message lacks it and leave the message alone when it is already there.
+
 ## [4.3.0] - 2026-10-12
 
 ### Added

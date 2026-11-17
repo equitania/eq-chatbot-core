@@ -1,5 +1,11 @@
 # Release Notes
 
+## Version 4.3.1 (17.11.2026)
+
+### [FIX]
+
+- **Fehlertext des Anbieters geht nicht mehr verloren.** Seit `openai` 3.38.0 bildet das SDK seine Fehlermeldung nur noch aus `error.message`. Antwortet ein Anbieter mit einem bloßen Text (`{"error": "…"}`) oder mit `detail` statt `message`, blieb von der Meldung nur „Error code: 500“ übrig. Alle OpenAI-kompatiblen Anbieter (OpenAI, Mammouth, OpenRouter, Melious, IONOS, Privatemode, LiteLLM, LangDock ohne Agent, lokale Server) hängen den Text aus der Antwort jetzt an, wenn er in der Meldung fehlt; steht er schon dort, bleibt sie unverändert. Aufgefallen beim Lauf der Unit-Tests gegen `openai` 3.52.0; die Untergrenze `openai>=3.26.1` bleibt.
+
 ## Version 4.3.0 (12.10.2026)
 
 ### [ADD]

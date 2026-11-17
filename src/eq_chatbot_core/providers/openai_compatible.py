@@ -540,10 +540,10 @@ class OpenAICompatibleProvider(BaseLLMProvider):
             return error
         import openai
 
-        message = scrub_secrets(str(error))
         provider = self.provider_name
         raw_body = getattr(error, "body", None)
         body: dict[str, Any] = raw_body if isinstance(raw_body, dict) else {}
+        message = _with_body_detail(scrub_secrets(str(error)), raw_body)
 
         if isinstance(error, openai.APIStatusError):
             status = error.status_code
@@ -594,6 +594,28 @@ def _retry_after(response: Any) -> int | None:
         return int(value) if value is not None else None
     except ValueError:
         return None
+
+
+def _with_body_detail(message: str, raw_body: Any) -> str:
+    """Append the server's own error text when the SDK message does not carry it.
+
+    Since openai 3.38.0 an APIStatusError formats itself from the server
+    message alone: ``Error code: 500 - boom`` for ``{"error": {"message":
+    "boom"}}``, but a bare ``Error code: 500`` when the gateway answers with a
+    string (``{"error": "plain string failure"}``) or with a body that has no
+    ``message``. The text then lives only in ``error.body``; without this the
+    caller sees a status code and nothing else. Older SDKs printed the whole
+    body, so the check below keeps their message unchanged.
+    """
+    detail: Any = None
+    if isinstance(raw_body, str):
+        detail = raw_body
+    elif isinstance(raw_body, dict):
+        detail = raw_body.get("message") or raw_body.get("detail")
+    if not isinstance(detail, str) or not detail.strip():
+        return message
+    detail = scrub_secrets(detail.strip())
+    return message if detail in message else f"{message} - {detail}"
 
 
 def _is_context_overflow(body: dict[str, Any], message: str) -> bool:
