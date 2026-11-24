@@ -16,6 +16,7 @@ import ipaddress
 import logging
 import socket
 import threading
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlparse
 
@@ -231,16 +232,103 @@ def _http_lib(http: Any = None) -> Any:
     return httpx2
 
 
+def _resolve(host: str) -> tuple[str, ...]:
+    """Resolve ``host`` to its addresses, in resolver order and without duplicates.
+
+    Raises:
+        socket.gaierror: If the name does not resolve.
+    """
+    infos = socket.getaddrinfo(host, None)
+    return tuple(dict.fromkeys(str(info[4][0]) for info in infos))
+
+
+class _CheckedConnectBackend:
+    """Network backend that opens the socket to an address the guard approved.
+
+    The HTTP library resolves a hostname itself when it connects. A check that
+    ran before that moment says nothing about the address the socket then goes
+    to: a name can answer with a public address for the check and an internal
+    one for the connect (DNS rebinding). This backend closes that gap by running
+    the check itself and handing the approved addresses, not the name, to the
+    real backend. TLS is unaffected: the server name for SNI and certificate
+    verification is taken from the request, not from the connect address.
+
+    Args:
+        inner: The backend that actually opens sockets.
+        vet: Called with the hostname. Returns the addresses to connect to, or
+            ``None`` to connect by name (the guard has no opinion on this host).
+            Raises to block the connection.
+    """
+
+    def __init__(self, inner: Any, vet: Callable[[str], tuple[str, ...] | None]) -> None:
+        self._inner = inner
+        self._vet = vet
+
+    def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Any = None,
+    ) -> Any:
+        addresses = self._vet(host)
+        if not addresses:
+            return self._inner.connect_tcp(
+                host, port, timeout=timeout, local_address=local_address, socket_options=socket_options
+            )
+
+        failure: Exception | None = None
+        for address in addresses:
+            try:
+                return self._inner.connect_tcp(
+                    address, port, timeout=timeout, local_address=local_address, socket_options=socket_options
+                )
+            except Exception as e:  # the backend's own connect error or timeout
+                failure = e
+        assert failure is not None
+        raise failure
+
+    def connect_unix_socket(self, *args: Any, **kwargs: Any) -> Any:
+        return self._inner.connect_unix_socket(*args, **kwargs)
+
+    def sleep(self, seconds: float) -> None:
+        self._inner.sleep(seconds)
+
+
+def _pin_connects(transport: Any, vet: Callable[[str], tuple[str, ...] | None]) -> None:
+    """Make ``transport`` open its sockets through :class:`_CheckedConnectBackend`.
+
+    Neither httpx nor httpx2 lets a transport be given a network backend, so the
+    one inside its connection pool is wrapped. If a future release moves it, this
+    fails instead of handing back a transport that silently checks nothing at
+    connect time.
+
+    Raises:
+        RuntimeError: If the transport's connection pool has no network backend.
+    """
+    pool = getattr(transport, "_pool", None)
+    inner = getattr(pool, "_network_backend", None)
+    if inner is None:
+        raise RuntimeError(
+            "Cannot guard the connect step: the HTTP transport has no connection pool "
+            "with a network backend. The HTTP client library changed its layout; "
+            "eq_chatbot_core.utils.url_validation needs adapting."
+        )
+    setattr(pool, "_network_backend", _CheckedConnectBackend(inner, vet))  # noqa: B010 - private attribute
+
+
 def build_pinned_transport(pinned_ips: dict[str, frozenset[str]], lock: threading.Lock, *, http: Any = None) -> Any:
-    """Build an httpx HTTPTransport that re-checks DNS resolution against pinned IPs.
+    """Build an httpx HTTPTransport that only connects a pinned host to its pinned IPs.
 
     Mitigates DNS rebinding attacks: at validation time the URL's hostname is
-    resolved to a set of allowed IPs; at request time the transport re-resolves
-    and rejects the connection if the resolution diverges from that set.
+    resolved to a set of allowed IPs. The transport resolves the name again when
+    it opens a connection, rejects it if the answer leaves that set, and connects
+    to the addresses it just checked rather than to the name. The same check
+    also runs per request, so a request on an already open connection fails too
+    once the name has moved.
 
-    Note: A small TOCTOU window remains between this check and httpx's actual
-    socket connect call. For complete protection, deploy network-level egress
-    filtering against private/reserved IP ranges.
+    Hosts that are not in ``pinned_ips`` are not checked.
 
     Args:
         pinned_ips: Shared mapping of hostname -> frozenset of allowed IPs.
@@ -253,26 +341,34 @@ def build_pinned_transport(pinned_ips: dict[str, frozenset[str]], lock: threadin
 
     Raises:
         ImportError: If httpx is not installed.
+        RuntimeError: If the connect step of the HTTP library cannot be guarded.
     """
     httpx = _http_lib(http)
 
+    def vet(host: str) -> tuple[str, ...] | None:
+        with lock:
+            pinned = pinned_ips.get(host)
+        if not pinned:
+            return None
+        try:
+            current = _resolve(host)
+        except socket.gaierror as e:
+            raise httpx.ConnectError(f"DNS resolution failed for {host}: {e}") from e
+        rogue = frozenset(current) - pinned
+        if rogue:
+            raise httpx.ConnectError(
+                f"DNS rebinding detected: {host} now resolves to {sorted(rogue)}, "
+                f"expected subset of pinned set {sorted(pinned)}."
+            )
+        return current
+
     class _PinnedHostTransport(httpx.HTTPTransport):  # type: ignore[misc,name-defined]
+        def __init__(self) -> None:
+            super().__init__()
+            _pin_connects(self, vet)
+
         def handle_request(self, request: Any) -> Any:
-            host = request.url.host
-            with lock:
-                pinned = pinned_ips.get(host)
-            if pinned:
-                try:
-                    infos = socket.getaddrinfo(host, None)
-                except socket.gaierror as e:
-                    raise httpx.ConnectError(f"DNS resolution failed for {host}: {e}") from e
-                current = frozenset(str(info[4][0]) for info in infos)
-                rogue = current - pinned
-                if rogue:
-                    raise httpx.ConnectError(
-                        f"DNS rebinding detected: {host} now resolves to {sorted(rogue)}, "
-                        f"expected subset of pinned set {sorted(pinned)}."
-                    )
+            vet(request.url.host)
             return super().handle_request(request)
 
     return _PinnedHostTransport()
@@ -292,6 +388,11 @@ def build_pinned_transport_for_url(url: str, *, allow_private_ranges: bool = Fal
     legitimate IP rotation of CDN-fronted provider endpoints, which strict pinning
     would eventually turn into hard connection failures in long-lived processes.
 
+    The policy runs again when a connection is opened, and the socket goes to the
+    addresses that passed it, not to the name: there is no second lookup an
+    attacker's DNS server could answer differently. A host other than the one in
+    ``url`` is not waved through either; it gets the same policy.
+
     Args:
         url: Base URL to validate and pin.
         allow_private_ranges: Permit private/loopback targets (on-prem servers).
@@ -302,6 +403,7 @@ def build_pinned_transport_for_url(url: str, *, allow_private_ranges: bool = Fal
     Raises:
         ValueError: If ``url`` fails SSRF validation.
         ImportError: If httpx is not installed.
+        RuntimeError: If the connect step of the HTTP library cannot be guarded.
     """
     httpx = _http_lib(http)
 
@@ -310,40 +412,46 @@ def build_pinned_transport_for_url(url: str, *, allow_private_ranges: bool = Fal
     allowed: dict[str, frozenset[str]] = {hostname: resolved} if hostname else {}
     lock = threading.Lock()
 
-    class _RevalidatingHostTransport(httpx.HTTPTransport):  # type: ignore[misc,name-defined]
-        def handle_request(self, request: Any) -> Any:
-            host = request.url.host
-            with lock:
-                pinned = allowed.get(host)
-            if pinned is None:
-                return super().handle_request(request)
+    def vet(host: str) -> tuple[str, ...] | None:
+        with lock:
+            pinned = allowed.get(host)
 
-            try:
-                infos = socket.getaddrinfo(host, None)
-            except socket.gaierror as e:
-                if allow_private_ranges:
-                    # LAN mode mirrors validate_url: a local hostname may only be
-                    # resolvable further down the path (proxy, on-prem resolver).
-                    _logger.warning("Could not re-resolve '%s' for rebinding check; proceeding (LAN mode).", host)
-                    return super().handle_request(request)
-                raise httpx.ConnectError(f"DNS resolution failed for {host}: {e}") from e
+        try:
+            current = _resolve(host)
+        except socket.gaierror as e:
+            if allow_private_ranges:
+                # LAN mode mirrors validate_url: a local hostname may only be
+                # resolvable further down the path (proxy, on-prem resolver).
+                _logger.warning("Could not re-resolve '%s' for rebinding check; proceeding (LAN mode).", host)
+                return None
+            raise httpx.ConnectError(f"DNS resolution failed for {host}: {e}") from e
 
-            current = frozenset(str(info[4][0]) for info in infos)
-            unseen = current - pinned
-            if unseen:
-                is_localhost_name = host in _LOCALHOST_NAMES
-                for ip_str in sorted(unseen):
-                    try:
-                        _assert_ip_allowed(
-                            ip_str,
-                            allow_private_ranges=allow_private_ranges,
-                            is_localhost_name=is_localhost_name,
-                        )
-                    except ValueError as e:
-                        raise httpx.ConnectError(f"DNS rebinding blocked for {host}: {e}") from e
+        unseen = frozenset(current) - (pinned or frozenset())
+        if unseen:
+            is_localhost_name = host in _LOCALHOST_NAMES
+            refusal = f"DNS rebinding blocked for {host}" if pinned is not None else f"Blocked request to {host}"
+            for ip_str in sorted(unseen):
+                try:
+                    _assert_ip_allowed(
+                        ip_str,
+                        allow_private_ranges=allow_private_ranges,
+                        is_localhost_name=is_localhost_name,
+                    )
+                except ValueError as e:
+                    raise httpx.ConnectError(f"{refusal}: {e}") from e
+            if pinned is not None:
                 with lock:
                     allowed[host] = allowed.get(host, frozenset()) | unseen
 
+        return current
+
+    class _RevalidatingHostTransport(httpx.HTTPTransport):  # type: ignore[misc,name-defined]
+        def __init__(self) -> None:
+            super().__init__()
+            _pin_connects(self, vet)
+
+        def handle_request(self, request: Any) -> Any:
+            vet(request.url.host)
             return super().handle_request(request)
 
     return _RevalidatingHostTransport()
@@ -357,7 +465,9 @@ def build_validating_transport(*, allow_private_ranges: bool = False, http: Any 
     configurable catalog location, or any request made with
     ``follow_redirects=True``. Pinning only guards hosts it already knows, so a
     redirect to a fresh hostname would sail past it; this transport re-applies
-    the full policy to whatever host each hop actually names.
+    the full policy to whatever host each hop actually names. The policy runs
+    again when a connection is opened, and the socket goes to the addresses that
+    passed it, not to the name.
 
     Args:
         allow_private_ranges: Permit private/loopback targets (on-prem servers).
@@ -367,10 +477,33 @@ def build_validating_transport(*, allow_private_ranges: bool = False, http: Any 
 
     Raises:
         ImportError: If httpx is not installed.
+        RuntimeError: If the connect step of the HTTP library cannot be guarded.
     """
     httpx = _http_lib(http)
 
+    def vet(host: str) -> tuple[str, ...] | None:
+        try:
+            current = _resolve(host)
+        except socket.gaierror as e:
+            raise httpx.ConnectError(f"DNS resolution failed for {host}: {e}") from e
+
+        is_localhost_name = host in _LOCALHOST_NAMES
+        for ip_str in current:
+            try:
+                _assert_ip_allowed(
+                    ip_str,
+                    allow_private_ranges=allow_private_ranges,
+                    is_localhost_name=is_localhost_name,
+                )
+            except ValueError as e:
+                raise httpx.ConnectError(f"Blocked request to {host}: {e}") from e
+        return current
+
     class _ValidatingHostTransport(httpx.HTTPTransport):  # type: ignore[misc,name-defined]
+        def __init__(self) -> None:
+            super().__init__()
+            _pin_connects(self, vet)
+
         def handle_request(self, request: Any) -> Any:
             if request.url.scheme not in ("http", "https"):
                 raise httpx.ConnectError(f"Blocked request: scheme '{request.url.scheme}' is not allowed.")
@@ -379,22 +512,7 @@ def build_validating_transport(*, allow_private_ranges: bool = False, http: Any 
             if not host:
                 raise httpx.ConnectError("Blocked request: URL has no hostname.")
 
-            try:
-                infos = socket.getaddrinfo(host, None)
-            except socket.gaierror as e:
-                raise httpx.ConnectError(f"DNS resolution failed for {host}: {e}") from e
-
-            is_localhost_name = host in _LOCALHOST_NAMES
-            for info in infos:
-                try:
-                    _assert_ip_allowed(
-                        str(info[4][0]),
-                        allow_private_ranges=allow_private_ranges,
-                        is_localhost_name=is_localhost_name,
-                    )
-                except ValueError as e:
-                    raise httpx.ConnectError(f"Blocked request to {host}: {e}") from e
-
+            vet(host)
             return super().handle_request(request)
 
     return _ValidatingHostTransport()

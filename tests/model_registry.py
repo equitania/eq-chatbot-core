@@ -66,49 +66,61 @@ MODELS: dict[str, ModelChain] = {
         "feature support (e.g. response_format json_object).",
     ),
     "anthropic": ModelChain(
-        primary="claude-fable-5",
-        fallbacks=("claude-sonnet-5", "claude-opus-5"),
-        cost_hint="$1.00 / $5.00 per 1M tok",
+        primary="claude-sonnet-5-5",
+        fallbacks=("claude-sonnet-5", "claude-opus-5-5"),
+        cost_hint="$2.00 / $10.00 per 1M tok",
         notes="Only the Claude 5 generation is used — everything from 4.x down is "
-        "deliberately out, per the policy of running current models only. Fable 5 "
-        "is the smallest of the tier and answers the test contract; sonnet-5 is "
-        "the safe fallback. All three verified live 23.08.2026.",
+        "deliberately out, per the policy of running current models only. Sonnet 5.5 "
+        "is the cheapest current model of that generation; sonnet-5 (same price, "
+        "verified live 23.08.2026) is the safe fallback, opus-5-5 ($4/$20) the last "
+        "resort. Fable (5 / 5.1, $10/$50) is the most expensive tier and stays out "
+        "of the test chain. Chain changed 29.09.2026, not yet verified live.",
     ),
     "langdock.openai": ModelChain(
-        primary="gpt-5.6-luna",
-        fallbacks=("gpt-5.6-sol", "gpt-5.6-terra"),
+        primary="gpt-6-luna",
+        fallbacks=("gpt-6-sol", "gpt-6.1-terra"),
         cost_hint="LangDock gateway (see langdock.com pricing)",
-        notes="LangDock rotates GPT-5.x slugs aggressively — on 23.08.2026 the "
-        "whole catalogue turned over WITHIN one test session: gpt-5.2/5.4/5.5/5.1 "
-        "vanished and the named 5.6 tier (sol/terra/luna) replaced them, so every "
-        "entry of the old chain 400d at once. The workspace enables exactly these "
-        "three (4/17 including GPT Image 2); everything older is switched off "
-        "deliberately, so the chain must never reach back to a 5.x predecessor. "
-        "Cost ordering within the tier is unverified; luna is primary because it "
-        "is what the workspace agent uses. Snapshot 2026-08-23.",
+        notes="LangDock rotates GPT slugs aggressively — on 23.08.2026 the whole "
+        "catalogue turned over WITHIN one test session, and by 24.11.2026 the "
+        "named 5.6 tier (sol/terra/luna) was gone again, so every entry of the "
+        "old chain 400d at once. The gateway now answers with gpt-6-luna, "
+        "gpt-6-sol, gpt-6-astra, gpt-6.1-sol, gpt-6.1-terra and gpt-6.2-sol; "
+        "everything older is switched off, so the chain must never reach back to "
+        "a 5.x predecessor. Luna stays primary as the successor of the model the "
+        "workspace agent used. Primary verified live 24.11.2026; the fallbacks "
+        "are taken from the gateway's own list and were not exercised. Cost "
+        "ordering within the tier is unverified.",
     ),
     "langdock.anthropic": ModelChain(
-        primary="claude-sonnet-5-default",
-        fallbacks=("claude-sonnet-5", "claude-opus-5-default"),
+        primary="claude-haiku-5-5",
+        fallbacks=("claude-sonnet-5-5-default", "claude-opus-5-5-default"),
         cost_hint="LangDock gateway (see langdock.com pricing)",
         notes="LangDock uses the '-default' suffix for stable Anthropic aliases. "
-        "The workspace enables Opus 5, Sonnet 5 and Fable 5 (3/10 as of "
-        "23.08.2026); everything older is switched off deliberately. "
-        "claude-fable-5-default WORKS but is excluded on purpose: the LangDock "
-        "model settings flag it with 'Erweiterte Datenspeicherung' (extended "
-        "data retention), which breaks the zero-retention property the rest of "
-        "the workspace is selected for. Snapshot 2026-08-23.",
+        "On 24.11.2026 the gateway answers with Opus 5.5, Sonnet 5.5, Haiku 5.5 "
+        "and Fable 5.2; the 5.0 generation of 23.08.2026 is gone. Haiku is "
+        "primary as the cheapest of the generation (captain's choice, verified "
+        "live 24.11.2026). It is entered WITHOUT the suffix on purpose: the "
+        "gateway answers 'claude-haiku-5-5-default' too, but list_models() "
+        "only carries 'claude-haiku-5-5', and the resolver takes a primary "
+        "that is not listed for withdrawn and silently moves to the fallback. "
+        "Sonnet answered live the same day; the Opus fallback is taken from "
+        "the gateway's list and was not exercised. Fable stays excluded on purpose: on "
+        "23.08.2026 the LangDock model settings flagged claude-fable-5-default "
+        "with 'Erweiterte Datenspeicherung' (extended data retention), which "
+        "breaks the zero-retention property the rest of the workspace is "
+        "selected for. Whether Fable 5.2 carries the same flag was not checked.",
     ),
     "langdock.google": ModelChain(
-        primary="gemini-3.7-flash",
+        primary="gemini-3.8-flash",
         fallbacks=(),
         cost_hint="LangDock gateway (see langdock.com pricing)",
         notes="The Google backend does NOT speak the OpenAI wire format — it "
         "posts to LangDock's Gemini endpoint and converts parts itself, so it "
-        "needs its own live coverage. NO fallbacks on purpose: the workspace "
-        "enables exactly one Gemini model (1/7 as of 23.08.2026), and every "
-        "other id answers 'Invalid model, available models are: "
-        "gemini-3.7-flash'. list_models() is live and reflects the workspace, "
+        "needs its own live coverage. Still no fallback: on 24.11.2026 the "
+        "gateway answers with gemini-3.8-flash (verified live that day) and "
+        "gemini-4-argon, which was not tried and is the larger model; every "
+        "other id answers 'Invalid model, available models are: …'. "
+        "list_models() is live and reflects the workspace, "
         "so the resolver stays correct on its own — a listing that briefly "
         "disagreed on 23.08.2026 was a propagation lag while the workspace "
         "settings were being changed, not a catalogue-vs-entitlement split.",

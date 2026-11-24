@@ -20,7 +20,7 @@ Comprehensive testing documentation for the eq_chatbot_core Python library.
 
 ```bash
 # 1. Setup virtual environment
-cd /Users/picard/gitbase/PyPi-Projects/eq_chatbot_core
+cd eq_chatbot_core
 uv venv && source .venv/bin/activate
 
 # 2. Install with dev dependencies

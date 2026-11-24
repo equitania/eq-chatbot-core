@@ -5,6 +5,25 @@ All notable changes to eq-chatbot-core will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.2] - 2026-11-24
+
+### Security
+
+- The SSRF transports now connect to the address they checked. `build_pinned_transport()`, `build_pinned_transport_for_url()` and `build_validating_transport()` resolved the hostname, checked the answer and then let the HTTP library resolve it a second time for the connect; a DNS server answering with a public address first and an internal one a moment later (DNS rebinding with TTL 0) got past the check. The check now also runs inside the connection pool's network backend, and the socket is opened to the addresses that passed it. TLS still verifies the hostname. Affects every provider, the embedders, the MCP HTTP clients and the capability catalog; no API change. `tests/unit/test_connect_pinning.py` reproduces the attack with real sockets against a local server, for httpx2 and httpx.
+- `build_pinned_transport_for_url()` applies the policy to every host, not only to the one in the URL it was built for. A request to another host was passed through unchecked before.
+- `wrap_external_content()` can no longer be closed from inside: the fence is longer than the longest run of backticks in the content (a fixed three-backtick fence let a tool result end the data block and continue as instructions), and `source` is reduced to letters, digits and `: _ . -`, cut to 64 characters (it is usually a tool name, which a remote MCP server chooses, and it could forge the header line).
+- `[image]` extra: `Pillow>=13.0.0,<14.0` (was `>=12.3.0,<13.0`). pip-audit lists 42 advisories against Pillow 12.3.0, all fixed only in 13.0.0, and the old ceiling kept the fix out. `fit_to()` decodes PNG, JPEG and WebP only; other formats raise Pillow's `UnidentifiedImageError`.
+
+### Changed
+
+- Dependency floors raised to the locked release: `openai>=3.58.0`, `anthropic>=1.17.0`, `httpx2>=2.16.2`, `pydantic>=2.14.4`, `click>=8.5.1`; extras `qdrant-client>=1.20.0`, `sentence-transformers>=6.3.0`, `puremagic>=2.3.0`, `markitdown>=0.1.9`, `websockets>=17.4`, `fastapi>=0.165.0`, `sse-starlette>=3.7.1`; dev `pytest>=9.2.0`, `pytest-asyncio>=1.5.0`, `ruff>=0.17.6`, `mypy>=2.4.1` (pre-commit hook moved with it), `pre-commit>=4.7.0`. Ceilings unchanged. The lock refresh also clears the advisories against certifi, soupsieve and opentelemetry-api. Unit suite (2105 tests) and the live tests for Anthropic, OpenAI, LangDock (all three backends), Mammouth, Melious and OpenAI Realtime pass on these versions.
+- A transport from `utils/url_validation` raises `RuntimeError` at construction if the HTTP library's connection pool has no network backend to guard, instead of returning a transport that would not check the connect step.
+- The docstring of the injection normaliser no longer claims that NFKD maps Cyrillic look-alikes to ASCII; it does not, and `docs/security.md` now says that the injection helpers are heuristics.
+
+### Removed
+
+- `.planning/` and `tests/reports/latest.md` are no longer versioned (both carried local paths; this repository is mirrored to GitHub). pytest still writes the report locally.
+
 ## [4.3.1] - 2026-11-17
 
 ### Fixed

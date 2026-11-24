@@ -218,3 +218,33 @@ class TestFitToInvalidMode:
         src = _make_png(10, 10)
         with pytest.raises(ValueError, match="Invalid mode"):
             fit_to(src, 10, 10, mode="wrong")
+
+
+# ---------------------------------------------------------------------------
+# fit_to — accepted input formats
+# ---------------------------------------------------------------------------
+
+
+def _make_image(fmt: str) -> bytes:
+    """Create a small in-memory image in the given Pillow format."""
+    buf = io.BytesIO()
+    PILImage.new("RGB", (40, 20), color=(0, 128, 255)).save(buf, format=fmt)
+    return buf.getvalue()
+
+
+@pytest.mark.unit
+class TestFitToInputFormats:
+    """Only the formats image models return are decoded.
+
+    The bytes come from a provider or a gateway in front of it. Every further
+    decoder Pillow would try on them is attack surface without a use.
+    """
+
+    @pytest.mark.parametrize("fmt", ["PNG", "JPEG", "WEBP"])
+    def test_formats_image_models_return_are_decoded(self, fmt):
+        assert _image_size(fit_to(_make_image(fmt), 10, 10)) == (10, 10)
+
+    @pytest.mark.parametrize("fmt", ["TIFF", "BMP", "GIF", "ICO"])
+    def test_other_formats_are_not_decoded(self, fmt):
+        with pytest.raises(PIL.UnidentifiedImageError):
+            fit_to(_make_image(fmt), 10, 10)

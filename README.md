@@ -57,6 +57,8 @@ Originally extracted from an Odoo 18 chatbot integration; works standalone witho
 >
 > **Security:** v2.1.0 closes a DNS-rebinding hole that affected every LLM provider — see
 > RELEASE_NOTES.md. Upgrading is recommended for anyone who lets callers supply a `base_url`.
+> v4.3.2 closes the remaining gap: the connection now goes to the address that was checked, so a
+> name that changes its answer between check and connect no longer gets through.
 
 ### Installation
 
@@ -265,6 +267,8 @@ Ursprünglich aus einer Odoo-18-Chatbot-Integration extrahiert; funktioniert sta
 >
 > **Sicherheit:** v2.1.0 schließt eine DNS-Rebinding-Lücke, die alle LLM-Provider betraf — Details in
 > RELEASE_NOTES.md. Ein Upgrade ist für alle empfohlen, die Aufrufer eine `base_url` setzen lassen.
+> v4.3.2 schließt die verbliebene Lücke: Die Verbindung geht jetzt zu der Adresse, die geprüft
+> wurde. Ein Name, der zwischen Prüfung und Verbindungsaufbau seine Antwort ändert, kommt nicht mehr durch.
 
 ### Installation
 

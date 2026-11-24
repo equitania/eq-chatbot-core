@@ -118,11 +118,11 @@ By default the client validates the server URL in strict mode: private, loopback
 
 #### DNS rebinding protection (HTTP transports)
 
-Added in v1.6.0. `_validate_url()` resolves the hostname during URL validation and returns the IP set. The HTTP transport (`httpx2.HTTPTransport`) re-resolves on every request and raises `httpx2.ConnectError("DNS rebinding detected")` if the resolution diverges from the pinned set.
+Added in v1.6.0. `_validate_url()` resolves the hostname during URL validation and returns the IP set. The HTTP transport (`httpx2.HTTPTransport`) resolves the name again on every request and whenever it opens a connection, and raises `httpx2.ConnectError("DNS rebinding detected")` if the answer diverges from the pinned set. The socket is then opened to the addresses that were just checked, not to the hostname.
 
-The SSE listener client and the request client share the same `_pinned_ips` map; endpoint redirects sent by the server in the `endpoint` event are also pinned. Mitigates the TOCTOU window between URL validation and the actual TCP connect.
+The SSE listener client and the request client share the same `_pinned_ips` map; endpoint redirects sent by the server in the `endpoint` event are also pinned. This closes the TOCTOU window between URL validation and the actual TCP connect.
 
-> **Note**: A small TOCTOU window remains between DNS resolution and the actual connect. For complete protection in production deployments, combine this with network-level egress filtering.
+> **Note**: Up to and including 4.3.1 the HTTP library resolved the hostname a second time when it connected, which left a small window after the check. That second lookup is gone: there is no lookup after the check. Network-level egress filtering remains a sensible second layer.
 
 #### SSRF protection on SSE `endpoint` events (v1.5.1)
 
@@ -285,11 +285,11 @@ Standardmäßig prüft der Client die Server-URL im strikten Modus: private, Loo
 
 #### DNS-Rebinding-Schutz (HTTP-Transports)
 
-Hinzugefügt in v1.6.0. `_validate_url()` resolvt den Hostname während der URL-Validierung und liefert das IP-Set zurück. Der HTTP-Transport (`httpx2.HTTPTransport`) resolvt bei jedem Request neu und wirft `httpx2.ConnectError("DNS rebinding detected")` wenn die Auflösung vom gepinnten Set abweicht.
+Hinzugefügt in v1.6.0. `_validate_url()` resolvt den Hostname während der URL-Validierung und liefert das IP-Set zurück. Der HTTP-Transport (`httpx2.HTTPTransport`) löst den Namen bei jedem Request und bei jedem Verbindungsaufbau neu auf und wirft `httpx2.ConnectError("DNS rebinding detected")`, wenn die Antwort vom gepinnten Set abweicht. Der Socket wird danach zu den soeben geprüften Adressen geöffnet, nicht zum Hostnamen.
 
-SSE-Listener-Client und Request-Client teilen dieselbe `_pinned_ips`-Map; Endpoint-Redirects, die der Server im `endpoint`-Event sendet, werden ebenfalls gepinnt. Reduziert das TOCTOU-Fenster zwischen URL-Validierung und tatsächlichem TCP-Connect.
+SSE-Listener-Client und Request-Client teilen dieselbe `_pinned_ips`-Map; Endpoint-Redirects, die der Server im `endpoint`-Event sendet, werden ebenfalls gepinnt. Das schließt das TOCTOU-Fenster zwischen URL-Validierung und tatsächlichem TCP-Connect.
 
-> **Hinweis**: Ein kleines TOCTOU-Fenster bleibt zwischen DNS-Auflösung und Connect. Für vollständigen Schutz in Production zusätzlich Netzwerk-Level-Egress-Filtering einsetzen.
+> **Hinweis**: Bis einschließlich 4.3.1 löste die HTTP-Bibliothek den Hostnamen beim Verbinden ein zweites Mal auf; nach der Prüfung blieb dadurch ein kleines Fenster. Diese zweite Auflösung gibt es nicht mehr: Nach der Prüfung findet keine Namensauflösung mehr statt. Egress-Filtering auf Netzwerkebene bleibt als zweite Schicht sinnvoll.
 
 #### SSRF-Schutz auf SSE-`endpoint`-Events (v1.5.1)
 

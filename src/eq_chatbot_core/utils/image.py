@@ -81,11 +81,15 @@ def _require_pillow() -> Any:
         ) from exc
 
 
+_INPUT_FORMATS = ("PNG", "JPEG", "WEBP")
+
+
 def fit_to(data: bytes, width: int, height: int, mode: str = "cover") -> bytes:
     """Resize image bytes to the target dimensions.
 
     Args:
-        data: Input image bytes
+        data: Input image bytes (PNG, JPEG or WebP; anything else is refused
+            with Pillow's ``UnidentifiedImageError``)
         width: Target width in pixels
         height: Target height in pixels
         mode:
@@ -105,7 +109,9 @@ def fit_to(data: bytes, width: int, height: int, mode: str = "cover") -> bytes:
     if mode not in ("cover", "contain", "stretch"):
         raise ValueError(f"Invalid mode '{mode}'. Expected 'cover', 'contain', or 'stretch'")
 
-    src = Image.open(BytesIO(data))
+    # The bytes come from a provider. Decode only what image models return, so
+    # a crafted TIFF or BMP never reaches a decoder nobody needs here.
+    src = Image.open(BytesIO(data), formats=_INPUT_FORMATS)
 
     if mode == "stretch":
         result = src.resize((width, height), Image.LANCZOS)

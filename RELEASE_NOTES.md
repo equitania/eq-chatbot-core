@@ -1,5 +1,21 @@
 # Release Notes
 
+## Version 4.3.2 (24.11.2026)
+
+### [FIX]
+
+- **Die Schutzschicht gegen Zugriffe auf interne Adressen verbindet jetzt zu der Adresse, die sie geprüft hat.** Bisher wurde der Hostname aufgelöst und geprüft, danach löste die HTTP-Bibliothek ihn für den Verbindungsaufbau ein zweites Mal auf. Ein DNS-Server, der erst eine öffentliche und einen Augenblick später eine interne Adresse liefert (DNS-Rebinding), kam so an der Prüfung vorbei. Jetzt läuft die Prüfung beim Verbindungsaufbau selbst, und die Verbindung geht zu genau den geprüften Adressen. Das betrifft alle Provider, die Embedder, den MCP-Client über HTTP und den Capability-Katalog. An der Benutzung ändert sich nichts. Ein neuer Test stellt den Angriff mit echten Verbindungen gegen einen lokalen Server nach.
+- **Der Transport der Provider prüft jeden Host**, nicht nur den aus der `base_url`. Eine Anfrage an einen anderen Host wurde bisher ungeprüft durchgelassen.
+- **`wrap_external_content()` lässt sich nicht mehr von innen schließen.** Der Daten-Zaun ist jetzt länger als jede Backtick-Folge im Inhalt. Vorher konnte ein Tool-Ergebnis mit einer eigenen Zaunzeile den Datenblock beenden und danach als Anweisung weiterschreiben. Die Quellenangabe (`source`) wird auf Buchstaben, Ziffern und `: _ . -` reduziert und auf 64 Zeichen gekürzt, weil sie meist ein Tool-Name ist, den ein fremder MCP-Server bestimmt.
+- **Pillow 13 für das Extra `[image]`** (`Pillow>=13.0.0,<14.0`, vorher `<13.0`). Für Pillow 12.3.0 sind 42 Sicherheitsmeldungen bekannt, die alle erst in 13.0.0 behoben sind; die alte Obergrenze hat das Update verhindert. `fit_to()` dekodiert nur noch PNG, JPEG und WebP.
+
+### [CHG]
+
+- **Untergrenzen der Abhängigkeiten auf den aktuellen Stand gehoben:** `openai>=3.58.0`, `anthropic>=1.17.0`, `httpx2>=2.16.2`, `pydantic>=2.14.4`, `click>=8.5.1`, dazu die Extras (`fastapi>=0.165.0`, `websockets>=17.4`, `qdrant-client>=1.20.0` und weitere) und die Entwicklungswerkzeuge. Die Obergrenzen bleiben. Damit sind auch die Sicherheitsmeldungen zu certifi, soupsieve und opentelemetry-api erledigt. Die Unit-Tests (2105) und die Live-Tests gegen Anthropic, OpenAI, LangDock (alle drei Backends), Mammouth, Melious und OpenAI Realtime laufen mit diesen Versionen. OpenRouter konnte nicht live geprüft werden, weil der hinterlegte Schlüssel abgelehnt wird.
+- **Kein stiller Rückfall:** Kann die Schutzschicht den Verbindungsaufbau der HTTP-Bibliothek nicht absichern, etwa nach einem Umbau in einer künftigen Version, bricht der Aufbau des Transports mit `RuntimeError` ab.
+- **Die Injection-Helfer sind in der Dokumentation als Heuristik ausgewiesen.** Der Kommentar, die Normalisierung bilde kyrillische Doppelgänger auf lateinische Buchstaben ab, war falsch und ist korrigiert.
+- **`.planning/` und der Testbericht `tests/reports/latest.md` sind nicht mehr versioniert**, weil sie lokale Pfade enthielten und das Repository nach GitHub gespiegelt wird. pytest schreibt den Bericht weiterhin lokal.
+
 ## Version 4.3.1 (17.11.2026)
 
 ### [FIX]

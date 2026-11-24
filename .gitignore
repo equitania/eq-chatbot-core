@@ -83,7 +83,9 @@ Thumbs.db
 .env.local
 .env.test
 tests/.env.test
-tests/reports/test-report-*.md
-!tests/reports/latest.md
+# Test reports and planning notes carry local paths and internal host names.
+# This repository is mirrored to GitHub, so neither is versioned.
+tests/reports/
+.planning/
 .claude/worktrees/
 temp/

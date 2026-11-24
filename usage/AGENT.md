@@ -103,7 +103,7 @@ Needs the `[server]` extra. `--port 0` picks a free port. All endpoints except `
 
 ## Guardrails & gotchas
 - **Key env vars:** chat/test/list/image/listing-assets resolve `--api-key` > `<PROVIDER>_API_KEY` > `LLM_API_KEY`; `serve` uses `EQ_CHATBOT_AUTH_TOKEN`. Don't cross them.
-- **`image`/`listing-assets` providers are limited to `openai|openrouter`** — not the full provider list. `--fit` resizing needs the `[image]` extra (Pillow); generation without resizing does not.
+- **`image`/`listing-assets` providers are limited to `openai|openrouter`** — not the full provider list. `--fit` resizing needs the `[image]` extra (Pillow >= 13) and accepts PNG, JPEG and WebP input only; generation without resizing does not.
 - **`chat` blocks on stdin** — it always reads a JSON payload from stdin; never invoke it without piping input or it will hang. Payload cap is 1 MB. It is one-shot: no streaming, no loop.
 - **`serve` requires `[server]` extra** — missing → a clear ClickException telling you to install it. Token passed via `--auth-token` is visible in `argv`/`ps`; prefer `--auth-token-fd` or `EQ_CHATBOT_AUTH_TOKEN`.
 - **`--base-url`/`-u` is SSRF-validated** — non-HTTP schemes and cloud-metadata/link-local targets are rejected; in strict mode an unresolvable host is refused (local providers allow private LAN ranges).
