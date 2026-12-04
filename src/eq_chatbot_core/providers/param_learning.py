@@ -29,7 +29,7 @@ import hashlib
 import logging
 import re
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -415,7 +415,7 @@ _UNNAMED_CANDIDATES: tuple[str, ...] = ("reasoning_with_tools", "temperature", "
 
 
 @contextmanager
-def exploring() -> Iterator[None]:
+def exploring() -> Generator[None]:
     """Explore unrecognised rejections in this context (see the section comment)."""
     token = _EXPLORING.set(True)
     try:

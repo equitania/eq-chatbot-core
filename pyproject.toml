@@ -67,6 +67,9 @@ dev = [
     # newest version — an old floor is an open CVE waiting for a fresh install).
     # mypy --strict src/ is clean on 2.4.
     "mypy>=2.4.1,<3.0.0",
+    # Pilot: ty runs next to mypy, not instead of it. Pinned exactly because a
+    # ty minor release may report new errors (unlike mypy, see [tool.ty]).
+    "ty==1.1.0",
     # Floor 7.0.0: hatchling now emits Metadata-Version 2.5, which twine 6.x
     # rejects as invalid — `twine check dist/*` fails on every build otherwise.
     "twine>=7.0.0,<8.0.0",
@@ -206,6 +209,15 @@ line-ending = "auto"
 python_version = "3.12"
 strict = true
 ignore_missing_imports = true
+
+# Pilot (started 04.12.2026): second type checker next to mypy. mypy stays the
+# hard gate; ty is advisory until the pilot is decided. Scope is src/ only,
+# the same as the mypy gate — tests/ are not type-clean under either tool.
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.src]
+include = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

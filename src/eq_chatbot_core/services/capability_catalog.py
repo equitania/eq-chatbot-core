@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from eq_chatbot_core.providers.temperature_constraints import strip_provider_prefix
 
@@ -33,7 +33,17 @@ DEFAULT_CATALOG_URL = "https://data.ownerp.io/ai/capability_catalog.json"
 _SNAPSHOT_SUFFIX_RE = re.compile(r"(?:[-@]\d{8}|-\d{4}-\d{2}-\d{2}|-latest)?(?:-v\d+(?::\d+)?)?(?::[a-z0-9._-]+)?")
 
 # Capability keys the catalog tracks (order defines the canonical output shape).
-CAPABILITY_KEYS: tuple[str, ...] = (
+CapabilityKey = Literal[
+    "image_input",
+    "audio_input",
+    "file_input",
+    "audio_output",
+    "image_output",
+    "tools",
+    "reasoning",
+    "streaming",
+]
+CAPABILITY_KEYS: tuple[CapabilityKey, ...] = (
     "image_input",
     "audio_input",
     "file_input",
@@ -167,9 +177,7 @@ class CapabilityCatalog:
         limits = dict(entry.get("limits") or {})
         result: ModelCapabilities = {}
         for cap in CAPABILITY_KEYS:
-            # CAPABILITY_KEYS holds exactly the TypedDict's keys, but mypy
-            # cannot prove that for a loop variable.
-            result[cap] = bool(caps.get(cap, self._defaults.get(cap, False)))  # type: ignore[literal-required]
+            result[cap] = bool(caps.get(cap, self._defaults.get(cap, False)))
         if limits.get("context_length") is not None:
             result["context_length"] = int(limits["context_length"])
         if limits.get("max_output_tokens") is not None:

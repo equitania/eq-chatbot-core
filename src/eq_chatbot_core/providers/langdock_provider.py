@@ -1494,7 +1494,7 @@ class LangDockProvider(BaseLLMProvider):
         """Every model LangDock's OpenAI endpoint lists for this workspace."""
         models = self.openai_client.models.list()
         base = self._learning_scope(self._get_backend_url())
-        result = [
+        result: list[dict[str, Any]] = [
             {
                 "id": model.id,
                 "name": model.id,

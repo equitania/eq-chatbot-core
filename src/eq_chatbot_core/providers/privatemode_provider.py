@@ -65,6 +65,7 @@ _logger = logging.getLogger(__name__)
 
 # Hostnames that are loopback by definition and need no DNS round-trip.
 _LOOPBACK_NAMES = ("localhost", "127.0.0.1", "::1")
+_LOCAL_PROXY_URL = "http://localhost:8080/v1"
 
 
 class PrivatemodeProvider(OpenAICompatibleProvider):
@@ -81,7 +82,7 @@ class PrivatemodeProvider(OpenAICompatibleProvider):
     PROVIDER_NAME = "privatemode"
     # The proxy runs on the caller's own machine by default and terminates the
     # confidential channel; this is a local address by design, not a fallback.
-    DEFAULT_BASE_URL = "http://localhost:8080/v1"
+    DEFAULT_BASE_URL = _LOCAL_PROXY_URL
     # The endpoint is loopback (or cluster-internal) by design.
     ALLOW_PRIVATE_RANGES = True
 
@@ -121,7 +122,9 @@ class PrivatemodeProvider(OpenAICompatibleProvider):
                 carry prompts in cleartext to a public address without
                 ``allow_insecure_transport``.
         """
-        effective_base_url = base_url or self.DEFAULT_BASE_URL
+        # The base class declares DEFAULT_BASE_URL as optional, so a subclass may
+        # clear it; the local proxy stays the last resort either way.
+        effective_base_url = base_url or self.DEFAULT_BASE_URL or _LOCAL_PROXY_URL
         # Checked before super(), so an unsafe endpoint never reaches the client.
         self._assert_confidentiality_boundary(effective_base_url, allow_insecure_transport)
 

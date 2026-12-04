@@ -55,7 +55,7 @@ class OpenAIProvider(OpenAICompatibleProvider):
         """
         try:
             models = self.client.models.list()
-            result = [
+            result: list[dict[str, Any]] = [
                 {
                     "id": model.id,
                     "name": model.id,

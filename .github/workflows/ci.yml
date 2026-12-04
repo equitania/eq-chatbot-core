@@ -43,6 +43,12 @@ jobs:
       - name: Run mypy (strict)
         run: uv run mypy src/
 
+      # Pilot: ty is advisory. It reports findings but never fails the job;
+      # mypy above remains the gate until the pilot is decided.
+      - name: Run ty (pilot, advisory)
+        continue-on-error: true
+        run: uv run ty check
+
   security:
     name: Dependency vulnerability audit
     runs-on: ubuntu-latest

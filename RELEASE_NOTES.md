@@ -1,5 +1,13 @@
 # Release Notes
 
+## Version 4.3.3 (04.12.2026)
+
+### [CHG]
+
+- **Zweiter Typprüfer im Probebetrieb:** Neben mypy läuft jetzt `ty` (fest auf Version 1.1.0) über `src/`. mypy bleibt die harte Schranke in der CI; der neue Schritt `uv run ty check` meldet nur und lässt den Lauf nie scheitern. Die Einstellungen stehen unter `[tool.ty]` in `pyproject.toml`.
+- **Sechs Stellen, die ty beanstandet hat, sind bereinigt** und bestehen jetzt beide Prüfer. Es sind reine Typangaben: Die drei sortierten Modelllisten sind als `list[dict[str, Any]]` deklariert, `exploring()` gibt `Generator[None]` zurück, und die Schlüssel des Capability-Katalogs haben den eigenen Typ `CapabilityKey`, womit ein Unterdrückungskommentar entfällt.
+- **Privatemode-Provider:** Setzt eine Unterklasse `DEFAULT_BASE_URL` auf `None`, greift die lokale Proxy-Adresse. Für den Provider selbst ändert sich nichts.
+
 ## Version 4.3.2 (24.11.2026)
 
 ### [FIX]

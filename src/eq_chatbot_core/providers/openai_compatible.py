@@ -506,7 +506,7 @@ class OpenAICompatibleProvider(BaseLLMProvider):
         try:
             models = self.client.models.list()
 
-            result = []
+            result: list[dict[str, Any]] = []
             for model in models.data:
                 result.append(
                     {

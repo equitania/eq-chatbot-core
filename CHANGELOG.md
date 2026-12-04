@@ -5,6 +5,14 @@ All notable changes to eq-chatbot-core will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.3] - 2026-12-04
+
+### Changed
+
+- Pilot: the type checker `ty` (pinned to `ty==1.1.0`) runs next to mypy over `src/`. mypy `--strict` stays the hard CI gate; the new CI step `uv run ty check` is advisory and never fails the job. Configuration lives in `[tool.ty]` in `pyproject.toml`.
+- Typing only, found by ty and clean under both checkers now: the three `list_models()` implementations that sort their result declare it as `list[dict[str, Any]]`; `param_learning.exploring()` returns `Generator[None]` instead of `Iterator[None]`; `capability_catalog.CAPABILITY_KEYS` is a tuple of the new literal type `CapabilityKey`, which removes a `type: ignore`.
+- `PrivatemodeProvider` falls back to the local proxy address when a subclass sets `DEFAULT_BASE_URL` to `None`. Nothing changes for the provider itself.
+
 ## [4.3.2] - 2026-11-24
 
 ### Security
