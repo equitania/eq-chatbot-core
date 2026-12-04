@@ -209,6 +209,9 @@ line-ending = "auto"
 python_version = "3.12"
 strict = true
 ignore_missing_imports = true
+# PyMuPDF ships partial annotations: imported as `pymupdf` its unannotated
+# functions trip --strict, the deprecated `fitz` alias used to hide them as Any.
+untyped_calls_exclude = ["pymupdf"]
 
 # Pilot (started 04.12.2026): second type checker next to mypy. mypy stays the
 # hard gate; ty is advisory until the pilot is decided. Scope is src/ only,

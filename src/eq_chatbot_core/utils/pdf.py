@@ -44,10 +44,10 @@ def is_pdf_conversion_available() -> bool:
     global _pymupdf_available
     if _pymupdf_available is None:
         try:
-            import fitz  # noqa: F401
+            import pymupdf  # noqa: F401
 
             _pymupdf_available = True
-            _logger.debug("PyMuPDF (fitz) is available for PDF conversion")
+            _logger.debug("PyMuPDF is available for PDF conversion")
         except ImportError:
             _pymupdf_available = False
             _logger.warning(
@@ -96,13 +96,13 @@ def pdf_to_images(
     dpi = max(1, min(dpi, MAX_DPI))
 
     try:
-        import fitz
+        import pymupdf
 
         images = []
         mimetype = f"image/{image_format}"
 
         # Open PDF from bytes
-        doc = fitz.open(stream=pdf_data, filetype="pdf")
+        doc = pymupdf.open(stream=pdf_data, filetype="pdf")
         page_count = min(len(doc), max_pages)
 
         _logger.info(f"Converting PDF with {len(doc)} pages (processing {page_count})")
@@ -121,7 +121,7 @@ def pdf_to_images(
                         f"{MAX_PIXELS_PER_PAGE:,} pixels"
                     )
                 # Render page to pixmap (image)
-                pix = page.get_pixmap(matrix=fitz.Matrix(page_zoom, page_zoom), alpha=False)
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(page_zoom, page_zoom), alpha=False)
 
                 # Convert to bytes
                 if image_format == "png":

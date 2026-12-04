@@ -5,6 +5,12 @@ All notable changes to eq-chatbot-core will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.4] - 2026-12-04
+
+### Changed
+
+- `utils/pdf.py` and `services/document_extractor.py` import PyMuPDF as `pymupdf` instead of the deprecated `fitz` alias, which emits a deprecation warning on every import. No behaviour or dependency change; the floor `pymupdf>=1.28.2` already provides the new name. mypy: `untyped_calls_exclude = ["pymupdf"]`, because the real module exposes partial annotations that `--strict` rejects, while the `fitz` alias was seen as `Any`.
+
 ## [4.3.3] - 2026-12-04
 
 ### Changed

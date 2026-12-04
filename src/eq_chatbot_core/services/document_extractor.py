@@ -94,7 +94,7 @@ def _is_pymupdf_available() -> bool:
     global _pymupdf_available
     if _pymupdf_available is None:
         try:
-            import fitz  # noqa: F401
+            import pymupdf  # noqa: F401
 
             _pymupdf_available = True
         except ImportError:
@@ -196,9 +196,9 @@ def _append_pdf_images(file_bytes: bytes, result: ExtractionResult) -> None:
         result.warnings.append("PyMuPDF not installed — embedded PDF images were not extracted.")
         return
     try:
-        import fitz
+        import pymupdf
 
-        with fitz.open(stream=file_bytes, filetype="pdf") as doc:
+        with pymupdf.open(stream=file_bytes, filetype="pdf") as doc:
             seen_xrefs = set()
             for page in doc:
                 for image_info in page.get_images(full=True):

@@ -1,7 +1,7 @@
 """Tests for utils/pdf.py — PDF-to-image conversion and its resource guards.
 
 These build real PDFs with PyMuPDF and convert them for real; the point of the
-module is the rendering and the DoS bounds around it, and a mocked fitz would
+module is the rendering and the DoS bounds around it, and a mocked pymupdf would
 verify neither.
 """
 
@@ -22,12 +22,12 @@ from eq_chatbot_core.utils.pdf import (
 
 pytestmark = pytest.mark.unit
 
-fitz = pytest.importorskip("fitz", reason="PyMuPDF not installed ([pdf] extra)")
+pymupdf = pytest.importorskip("pymupdf", reason="PyMuPDF not installed ([pdf] extra)")
 
 
 def _make_pdf(pages: int = 1) -> bytes:
     """Build a minimal multi-page PDF in memory."""
-    doc = fitz.open()
+    doc = pymupdf.open()
     for i in range(pages):
         page = doc.new_page()
         page.insert_text((72, 72), f"page {i + 1}")
@@ -125,7 +125,7 @@ class TestPixelBudget:
 
     @staticmethod
     def _pdf_with_page(width: float, height: float) -> bytes:
-        doc = fitz.open()
+        doc = pymupdf.open()
         doc.new_page(width=width, height=height)
         data: bytes = doc.tobytes()
         doc.close()
@@ -133,7 +133,7 @@ class TestPixelBudget:
 
     @staticmethod
     def _pixels(png: bytes) -> int:
-        pix = fitz.Pixmap(png)
+        pix = pymupdf.Pixmap(png)
         return int(pix.width * pix.height)
 
     def test_huge_page_rendered_within_budget(self):
@@ -149,7 +149,7 @@ class TestPixelBudget:
         """The budget must not degrade ordinary documents at the highest allowed DPI."""
         png = pdf_to_images(self._pdf_with_page(595, 842), dpi=MAX_DPI)[0][0]
 
-        pix = fitz.Pixmap(png)
+        pix = pymupdf.Pixmap(png)
         assert (pix.width, pix.height) == (math.ceil(595 * MAX_DPI / 72), math.ceil(842 * MAX_DPI / 72))
 
 

@@ -1,5 +1,11 @@
 # Release Notes
 
+## Version 4.3.4 (04.12.2026)
+
+### [CHG]
+
+- **PDF-Verarbeitung nutzt den Modulnamen `pymupdf` statt `fitz`.** PyMuPDF hat den alten Namen `fitz` abgekündigt und meldet bei jedem Import eine Warnung; sie erschien in jeder Umgebung mit den Extras `[pdf]` oder `[docs]`. Betroffen sind die PDF-zu-Bild-Umwandlung und das Herauslösen eingebetteter Bilder aus PDFs. Verhalten und Abhängigkeiten bleiben gleich, die Untergrenze `pymupdf>=1.28.2` kennt den neuen Namen längst.
+
 ## Version 4.3.3 (04.12.2026)
 
 ### [CHG]
