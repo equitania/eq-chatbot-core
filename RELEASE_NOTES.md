@@ -1,5 +1,11 @@
 # Release Notes
 
+## Version 4.3.5 (08.12.2026)
+
+### [FIX]
+
+- **Ausgefüllte PDF-Formulare verlieren ihre Antworten nicht mehr.** Was jemand in die Felder eines PDF-Formulars tippt, steht nicht im Seitentext, sondern in den Formularfeldern darüber. markitdown liest nur den Seitentext, deshalb kamen bei einem ausgefüllten Fragebogen bisher nur die Fragen an, ohne eine einzige Antwort. `extract_markdown()` liest die Felder jetzt zusätzlich mit PyMuPDF aus und hängt sie als Abschnitt `## Filled-in form fields` an: je Feld eine Überschrift mit der Frage, darunter die Antwort, in Seiten- und Lesereihenfolge. Als Frage gilt der Absatz direkt über dem Feld; eine Abschnittsüberschrift oder ein Einleitungstext im selben Textblock bleibt draußen, eine Frage aus zwei Sätzen bleibt ganz. Steht die Beschriftung links in derselben Zeile („Ort: [ ]“), gilt sie; fehlt beides, der Hilfetext des Felds, zuletzt sein technischer Name. Bei Kästchen und Optionsfeldern wird der Text neben der gewählten Option zur Antwort, mehrere angekreuzte Optionen einer Frage stehen unter einer Überschrift. Leere Felder, nicht angekreuzte Kästchen, ausgeblendete Felder und Passwortfelder bleiben weg, ein leeres Formular ändert also nichts. Mehrzeilige Antworten kommen vollständig mit, auch der Teil, der im Feld nur durch Scrollen sichtbar ist. Gleich benannte Felder mit unterschiedlichem Inhalt (zusammengefügte Formulare) bleiben alle erhalten, ein unlesbares Feld kostet nur sich selbst. Ein reines XFA-Formular, dessen Werte nur in den XFA-Daten stehen, meldet das als Warnung statt still nichts zu liefern. Grenzen gegen präparierte Dateien: höchstens 20.000 geprüfte Felder, 1.000 Antworten, 20.000 Zeichen je Antwort und 500.000 Zeichen insgesamt; Seiten ohne Felder werden nicht nach Text durchsucht. Ohne markitdown liefert ein Formular jetzt wenigstens seine Antworten. Neu sind die Konstanten `MAX_FORM_FIELDS`, `MAX_FORM_WIDGETS`, `MAX_FORM_VALUE_CHARS` und `MAX_FORM_TOTAL_CHARS`.
+
 ## Version 4.3.4 (04.12.2026)
 
 ### [CHG]

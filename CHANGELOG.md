@@ -5,6 +5,12 @@ All notable changes to eq-chatbot-core will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.3.5] - 2026-12-08
+
+### Fixed
+
+- `extract_markdown()` now returns the answers typed into PDF form fields. They live in widget annotations, which markitdown/pdfminer never reads, so a filled-in questionnaire used to come back as its questions only. The values are read with PyMuPDF and appended as a `## Filled-in form fields` section: one `### <label>` per filled field, followed by its value, in page and reading order. The label is the paragraph right above the field (a section heading or intro in the same text block is cut off at a numbered question or a sentence end), a label tight to the left on the field's line wins, then the field tooltip, then the field name. A ticked checkbox or radio button reports the option text beside it. Empty, unticked, hidden (annotation flags Hidden/NoView) and password fields are skipped; equal names with different values are all kept; one unreadable widget no longer drops the whole form; an XFA form whose values live only in its XFA data raises a warning. Multi-line values come through whole and cannot open a Markdown heading of their own. Caps: `MAX_FORM_WIDGETS` (20000 inspected), `MAX_FORM_FIELDS` (1000 reported), `MAX_FORM_VALUE_CHARS` (20000), `MAX_FORM_TOTAL_CHARS` (500000); pages without widgets are not text-extracted.
+
 ## [4.3.4] - 2026-12-04
 
 ### Changed
