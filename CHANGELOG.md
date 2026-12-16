@@ -5,6 +5,13 @@ All notable changes to eq-chatbot-core will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.4.0] - 2026-12-15
+
+### Added
+
+- `LLMResponse` and `StreamChunk` carry `cache_read_tokens` and `cache_creation_tokens`. The Anthropic provider fills them from `usage.cache_read_input_tokens` / `usage.cache_creation_input_tokens` (non-streaming and streaming); every other provider leaves them at 0. `input_tokens` stays what the provider reports, which with prompt caching is the uncached remainder only: the whole prompt is the sum of the three.
+- Anthropic: when a system message carries `cache_control`, the last tool definition gets the same hint. The tool list then has its own cache breakpoint and is read from the cache even when the system prompt changed between requests. Requests without `cache_control` are sent exactly as before.
+
 ## [4.3.5] - 2026-12-08
 
 ### Fixed

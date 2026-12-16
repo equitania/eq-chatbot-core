@@ -19,7 +19,11 @@ class LLMResponse:
     """The model used for generation."""
 
     input_tokens: int = 0
-    """Number of input tokens used."""
+    """Number of input tokens used.
+
+    With prompt caching this is the uncached remainder only, as the provider reports it: the whole
+    prompt is ``input_tokens + cache_read_tokens + cache_creation_tokens``.
+    """
 
     output_tokens: int = 0
     """Number of output tokens generated."""
@@ -32,6 +36,12 @@ class LLMResponse:
 
     raw_response: dict[str, Any] | None = None
     """The raw response from the provider (for debugging)."""
+
+    cache_read_tokens: int = 0
+    """Input tokens the provider served from its prompt cache (not part of ``input_tokens``)."""
+
+    cache_creation_tokens: int = 0
+    """Input tokens the provider wrote to its prompt cache (not part of ``input_tokens``)."""
 
     @property
     def total_tokens(self) -> int:
@@ -83,6 +93,12 @@ class StreamChunk:
 
     output_tokens: int = 0
     """Number of output tokens (only set on final chunk with usage data)."""
+
+    cache_read_tokens: int = 0
+    """Input tokens served from the prompt cache (final chunk; not part of ``input_tokens``)."""
+
+    cache_creation_tokens: int = 0
+    """Input tokens written to the prompt cache (final chunk; not part of ``input_tokens``)."""
 
 
 @dataclass(frozen=True, slots=True)

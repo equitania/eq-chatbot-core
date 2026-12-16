@@ -593,6 +593,87 @@ class TestAnthropicStreamCompletion:
         assert final_chunk.input_tokens == 10
         assert final_chunk.output_tokens == 5
 
+    def test_stream_reports_cache_usage(self, mock_anthropic_stream):
+        """Cache reads and writes arrive with message_start and end up on the final chunk."""
+        stream = mock_anthropic_stream()
+        stream.events[0].message.usage = MagicMock(
+            input_tokens=12, cache_read_input_tokens=9000, cache_creation_input_tokens=300
+        )
+        mock_client = MagicMock()
+        mock_client.messages.stream.return_value = stream
+        mock_anthropic_module.Anthropic.return_value = mock_client
+
+        provider = AnthropicProvider(api_key="sk-ant-test", model="test-model")
+        provider._client = None
+        chunks = list(provider.stream_completion(messages=[{"role": "user", "content": "Hello"}]))
+
+        final_chunk = [c for c in chunks if c.is_final][0]
+        assert (final_chunk.input_tokens, final_chunk.cache_read_tokens, final_chunk.cache_creation_tokens) == (
+            12,
+            9000,
+            300,
+        )
+
+    def test_stream_without_cache_usage_reports_zero(self, mock_anthropic_stream):
+        """A provider answer without cache fields leaves both counters at 0."""
+        mock_client = MagicMock()
+        mock_client.messages.stream.return_value = mock_anthropic_stream()
+        mock_anthropic_module.Anthropic.return_value = mock_client
+
+        provider = AnthropicProvider(api_key="sk-ant-test", model="test-model")
+        provider._client = None
+        chunks = list(provider.stream_completion(messages=[{"role": "user", "content": "Hello"}]))
+
+        final_chunk = [c for c in chunks if c.is_final][0]
+        assert (final_chunk.cache_read_tokens, final_chunk.cache_creation_tokens) == (0, 0)
+
+    def test_completion_reports_cache_usage_and_marks_the_tool_list(self, mock_anthropic_response):
+        """Opting in on the system prompt also gives the tool list its own cache breakpoint."""
+        mock_anthropic_response.usage = MagicMock(
+            input_tokens=7, output_tokens=5, cache_read_input_tokens=4000, cache_creation_input_tokens=0
+        )
+        mock_client = MagicMock()
+        mock_client.messages.create.return_value = mock_anthropic_response
+        mock_anthropic_module.Anthropic.return_value = mock_client
+
+        provider = AnthropicProvider(api_key="sk-ant-test", model="test-model")
+        provider._client = None
+        tools = [
+            {"type": "function", "function": {"name": "first", "parameters": {"type": "object"}}},
+            {"type": "function", "function": {"name": "last", "parameters": {"type": "object"}}},
+        ]
+        result = provider.chat_completion(
+            messages=[
+                {"role": "system", "content": "Stable instructions.", "cache_control": {"type": "ephemeral"}},
+                {"role": "user", "content": "Hello"},
+            ],
+            tools=tools,
+        )
+
+        assert (result.input_tokens, result.cache_read_tokens, result.cache_creation_tokens) == (7, 4000, 0)
+        assert result.total_tokens == 12
+        sent = mock_client.messages.create.call_args.kwargs
+        assert "cache_control" not in sent["tools"][0]
+        assert sent["tools"][-1]["cache_control"] == {"type": "ephemeral"}
+        assert sent["system"][0]["cache_control"] == {"type": "ephemeral"}
+
+    def test_tool_list_stays_unmarked_without_opt_in(self, mock_anthropic_response):
+        """No cache_control on the system prompt: the request is exactly what it was before."""
+        mock_client = MagicMock()
+        mock_client.messages.create.return_value = mock_anthropic_response
+        mock_anthropic_module.Anthropic.return_value = mock_client
+
+        provider = AnthropicProvider(api_key="sk-ant-test", model="test-model")
+        provider._client = None
+        provider.chat_completion(
+            messages=[{"role": "system", "content": "Plain."}, {"role": "user", "content": "Hello"}],
+            tools=[{"type": "function", "function": {"name": "only", "parameters": {"type": "object"}}}],
+        )
+
+        sent = mock_client.messages.create.call_args.kwargs
+        assert "cache_control" not in sent["tools"][-1]
+        assert sent["system"] == "Plain."
+
     def test_stream_with_system_prompt(self, mock_anthropic_stream):
         """Test streaming with system prompt."""
         mock_client = MagicMock()

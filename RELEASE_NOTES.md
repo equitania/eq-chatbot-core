@@ -1,5 +1,12 @@
 # Release Notes
 
+## Version 4.4.0 (15.12.2026)
+
+### [ADD]
+
+- **Prompt-Caching bei Anthropic wird messbar.** `LLMResponse` und `StreamChunk` haben zwei neue Felder: `cache_read_tokens` (Eingabe-Tokens, die der Anbieter aus seinem Cache gelesen hat) und `cache_creation_tokens` (Eingabe-Tokens, die er in den Cache geschrieben hat). Der Anthropic-Provider füllt sie aus der Verbrauchsangabe der Antwort, im Stream wie ohne; alle anderen Provider lassen sie auf 0. Wichtig für die Auswertung: `input_tokens` bleibt, was der Anbieter meldet, und das ist mit Caching nur der nicht gecachte Rest. Die Größe des ganzen Prompts ist die Summe der drei Werte. Wer bisher `input_tokens + output_tokens` als Verbrauch gezählt hat, zählt mit eingeschaltetem Caching zu wenig und sollte die beiden neuen Felder gewichtet dazunehmen.
+- **Die Werkzeugliste bekommt eine eigene Cache-Marke.** Caching schaltet der Aufrufer wie bisher ein, indem er einer Systemnachricht `cache_control` mitgibt. Neu: In diesem Fall erhält auch die letzte Werkzeugdefinition denselben Hinweis. Der Cache arbeitet als Präfix in der Reihenfolge Werkzeuge, Systemprompt, Nachrichten; eine Marke nur am Systemprompt deckt die Werkzeuge zwar mit ab, aber nur solange der Systemprompt Byte für Byte gleich bleibt. Enthält er Text, der sich von Anfrage zu Anfrage ändert (nachgeladener Kontext, ein Datum), gingen die Werkzeugdefinitionen bisher mit verloren, und bei vielen Werkzeugen sind sie der größere Teil. Ohne `cache_control` an einer Systemnachricht geht die Anfrage unverändert hinaus.
+
 ## Version 4.3.5 (08.12.2026)
 
 ### [FIX]

@@ -187,6 +187,35 @@ class AnthropicProvider(BaseLLMProvider):
             blocks.append(block)
         return blocks, filtered_messages
 
+    @staticmethod
+    def _cache_tools_with_system(
+        system_prompt: str | list[dict[str, Any]] | None,
+        anthropic_tools: list[dict[str, Any]] | None,
+    ) -> None:
+        """Give the tool list its own cache breakpoint when the caller opted in to prompt caching.
+
+        The cached prefix runs ``tools`` -> ``system`` -> ``messages``. A breakpoint on the system
+        prompt alone covers the tools too, but only while the system prompt stays byte-identical. A
+        caller whose system prompt carries text that changes between requests (retrieved context,
+        the date) would lose the tool definitions with it, and with many tools those are the larger
+        part. The last tool therefore gets the same ``cache_control`` as the system prompt, so the
+        tool list is read from the cache even when the system prompt has changed.
+
+        Nothing happens without tools or when no system message carries ``cache_control``.
+        """
+        if not anthropic_tools or not isinstance(system_prompt, list):
+            return
+        hints = [block["cache_control"] for block in system_prompt if block.get("cache_control")]
+        if hints:
+            anthropic_tools[-1] = {**anthropic_tools[-1], "cache_control": hints[-1]}
+
+    @staticmethod
+    def _cache_usage(usage: Any) -> tuple[int, int]:
+        """``(cache_read_tokens, cache_creation_tokens)`` of a usage object; 0 where not reported."""
+        read = getattr(usage, "cache_read_input_tokens", None)
+        creation = getattr(usage, "cache_creation_input_tokens", None)
+        return (read if isinstance(read, int) else 0, creation if isinstance(creation, int) else 0)
+
     def _convert_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Convert OpenAI-style messages to Anthropic format (see ``anthropic_shared.convert_messages``)."""
         return convert_messages(messages)
@@ -231,6 +260,7 @@ class AnthropicProvider(BaseLLMProvider):
         # Convert OpenAI-style tool messages to Anthropic format
         filtered_messages = self._convert_messages(filtered_messages)
         anthropic_tools = self._convert_tools_to_anthropic(tools)
+        self._cache_tools_with_system(system_prompt, anthropic_tools)
 
         params: dict[str, Any] = {
             "model": model,
@@ -282,11 +312,14 @@ class AnthropicProvider(BaseLLMProvider):
                             }
                         )
 
+                cache_read, cache_creation = self._cache_usage(response.usage)
                 return LLMResponse(
                     content=content,
                     model=response.model,
                     input_tokens=response.usage.input_tokens,
                     output_tokens=response.usage.output_tokens,
+                    cache_read_tokens=cache_read,
+                    cache_creation_tokens=cache_creation,
                     finish_reason=response.stop_reason,
                     tool_calls=tool_calls,
                     raw_response=response.model_dump() if hasattr(response, "model_dump") else None,
@@ -330,6 +363,7 @@ class AnthropicProvider(BaseLLMProvider):
         # Convert OpenAI-style tool messages to Anthropic format
         filtered_messages = self._convert_messages(filtered_messages)
         anthropic_tools = self._convert_tools_to_anthropic(tools)
+        self._cache_tools_with_system(system_prompt, anthropic_tools)
 
         params: dict[str, Any] = {
             "model": model,
@@ -355,6 +389,8 @@ class AnthropicProvider(BaseLLMProvider):
                 # Track usage for final chunk
                 final_input_tokens = 0
                 final_output_tokens = 0
+                final_cache_read = 0
+                final_cache_creation = 0
 
                 # Accumulate tool calls from stream events
                 # Key: content block index, Value: tool call data
@@ -375,6 +411,7 @@ class AnthropicProvider(BaseLLMProvider):
                         if event.type == "message_start":
                             if hasattr(event, "message") and hasattr(event.message, "usage"):
                                 final_input_tokens = event.message.usage.input_tokens or 0
+                                final_cache_read, final_cache_creation = self._cache_usage(event.message.usage)
 
                         # Capture output tokens from message_delta event
                         elif event.type == "message_delta":
@@ -453,6 +490,8 @@ class AnthropicProvider(BaseLLMProvider):
                                 tool_calls=complete_tool_calls,
                                 input_tokens=final_input_tokens,
                                 output_tokens=final_output_tokens,
+                                cache_read_tokens=final_cache_read,
+                                cache_creation_tokens=final_cache_creation,
                             )
 
                 # Success - exit retry loop
