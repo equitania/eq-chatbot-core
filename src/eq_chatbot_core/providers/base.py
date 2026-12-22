@@ -471,6 +471,14 @@ class BaseLLMProvider(ABC):
 
     # --- learned adjustments ------------------------------------------------------
 
+    def _withheld_parameters(self) -> tuple[str, ...]:
+        """Parameters this provider never sends, whatever the model would accept.
+
+        ``check_model`` reports them in ``adjustments`` so that a consumer does not
+        offer a setting without effect.
+        """
+        return ()
+
     def learned_adjustments(self, model: str | None = None) -> list[str]:
         """Request adjustments learned for ``model`` on this endpoint and API key.
 
@@ -488,6 +496,10 @@ class BaseLLMProvider(ABC):
     def seed_adjustments(self, model: str, adjustments: "list[str] | tuple[str, ...]") -> None:
         """Restore adjustments persisted from an earlier ``check_model`` or ``learned_adjustments``."""
         scope = self._limit_scope()
+        # A withheld parameter was not refused by the model. Remembering it as refused
+        # would also drop a value the caller forces through ``extra_body``.
+        withheld = self._withheld_parameters()
+        adjustments = [name for name in adjustments if name not in withheld]
         if scope is None or not adjustments:
             return
         from eq_chatbot_core.providers import param_learning  # local: providers/__init__ imports this module
@@ -563,7 +575,9 @@ class BaseLLMProvider(ABC):
                 except Exception as error:  # noqa: BLE001 - the limit simply stays unknown
                     result.messages["limit"] = self._check_message(error)
         if scope is not None:
-            result.adjustments = param_learning.learned_adjustments(scope, model)
+            learned = param_learning.learned_adjustments(scope, model)
+            withheld = self._withheld_parameters()
+            result.adjustments = [*withheld, *(name for name in learned if name not in withheld)]
             result.limits = param_learning.learned_limits(scope, model)
         return result
 

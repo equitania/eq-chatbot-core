@@ -5,6 +5,16 @@ All notable changes to eq-chatbot-core will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0] - 2026-12-22
+
+### Added
+
+- Mistral's own API (`base_url` on `mistral.ai`): every chat request, streaming included, carries `watermarking: true`. `extra_body={"watermarking": False}` switches it off.
+
+### Changed
+
+- Anthropic and LangDock's `anthropic` backend no longer send `temperature`: on Claude models that still accept one it can cost the text watermark (EU AI Act Art. 50(2)). The argument is still accepted; `extra_body={"temperature": …}` forces a value. `list_models()` reports `supports_temperature: False` for Claude, `check_model()` lists `temperature` in `adjustments`.
+
 ## [4.4.0] - 2026-12-15
 
 ### Added

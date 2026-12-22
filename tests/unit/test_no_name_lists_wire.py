@@ -50,12 +50,12 @@ def test_temperature_is_sent_whatever_the_model_name(wire_server, provider_cls, 
     assert wire_server.requests[0].json["temperature"] == 0.3
 
 
-def test_anthropic_sends_temperature_for_any_model_name(wire_server):
+def test_anthropic_sends_no_temperature_whatever_the_model_name(wire_server):
     wire_server.expect("POST", "/v1/messages", Reply(body=anthropic_message_body()))
     AnthropicProvider(api_key="k", base_url=wire_server.root_url, max_retries=0).chat_completion(
-        MSG, model="claude-sonnet-5", temperature=1.4
+        MSG, model="claude-sonnet-4-5", temperature=1.4
     )
-    assert wire_server.requests[0].json["temperature"] == 1.0  # Anthropic's provider-level 0..1
+    assert "temperature" not in wire_server.requests[0].json
 
 
 def test_openai_always_sends_max_completion_tokens(wire_server):

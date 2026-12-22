@@ -18,6 +18,13 @@ from eq_chatbot_core.providers import param_learning
 
 ANTHROPIC_LEARNABLE: tuple[str, ...] = ("temperature",)
 
+# Never sent on our own account. Claude's text carries Anthropic's watermark, the
+# machine-readable marking of EU AI Act Art. 50(2) for chat text. Models that still
+# accept sampling parameters may lose it when one is set to a non-default value
+# (platform.claude.com, "Text watermark"); newer models reject them anyway. A caller
+# that needs a temperature more than the mark passes ``extra_body={"temperature": …}``.
+ANTHROPIC_WITHHELD: tuple[str, ...] = ("temperature",)
+
 # Anthropic's server-side web search. The model decides when to search; results
 # and citations stay inside the provider's answer, nothing is executed here.
 # Billed per search by the provider; ``max_uses`` caps one request. The newer
@@ -181,6 +188,7 @@ def list_anthropic_models(client: Any, base_url: str, provider: str, **extra: An
                     max_output_tokens=getattr(model, "max_tokens", None),
                     supports_vision=capability_supported(capabilities, "image_input"),
                     supports_reasoning=capability_supported(capabilities, "thinking"),
+                    supports_temperature=False,  # never sent, see ANTHROPIC_WITHHELD
                 ),
             }
         )

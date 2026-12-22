@@ -400,10 +400,9 @@ class TestAnthropicChatCompletion:
         assert call_args.kwargs["model"] == "claude-3-5-haiku-20241022"
 
     def test_completion_with_temperature(self, mock_anthropic_response):
-        """Temperature must reach the SDK through extra_body, never as a kwarg.
+        """The temperature is accepted but not sent: it can cost the text watermark.
 
-        anthropic 1.0.0 removed the parameter from messages.create(); a top-level
-        kwarg raises TypeError.
+        A top-level kwarg would also raise TypeError since anthropic 1.0.0.
         """
         mock_client = MagicMock()
         mock_client.messages.create.return_value = mock_anthropic_response
@@ -413,50 +412,14 @@ class TestAnthropicChatCompletion:
         provider._client = None
         provider.chat_completion(
             messages=[{"role": "user", "content": "Hello"}],
-            # Explicit: the Claude 5 generation (and thus the current default)
-            # takes no temperature at all, so the transport path needs a model
-            # that still accepts one.
+            # Explicit: a model that still accepts a temperature.
             model="claude-sonnet-4-6",
             temperature=0.5,
         )
 
         call_args = mock_client.messages.create.call_args
         assert "temperature" not in call_args.kwargs
-        assert call_args.kwargs["extra_body"]["temperature"] == 0.5
-
-    def test_completion_claude_opus3_gets_temperature(self, mock_anthropic_response):
-        """Test that claude-3-opus receives clamped temperature (max 1.0)."""
-        mock_client = MagicMock()
-        mock_client.messages.create.return_value = mock_anthropic_response
-        mock_anthropic_module.Anthropic.return_value = mock_client
-
-        provider = AnthropicProvider(api_key="sk-ant-test", model="test-model")
-        provider._client = None
-        provider.chat_completion(
-            messages=[{"role": "user", "content": "Hello"}],
-            model="claude-3-opus-20240229",
-            temperature=0.5,
-        )
-
-        call_args = mock_client.messages.create.call_args
-        assert call_args.kwargs["extra_body"]["temperature"] == 0.5
-
-    def test_completion_temperature_clamped_above_max(self, mock_anthropic_response):
-        """Test temperature > 1.0 is clamped to 1.0 for Claude models."""
-        mock_client = MagicMock()
-        mock_client.messages.create.return_value = mock_anthropic_response
-        mock_anthropic_module.Anthropic.return_value = mock_client
-
-        provider = AnthropicProvider(api_key="sk-ant-test", model="test-model")
-        provider._client = None
-        provider.chat_completion(
-            messages=[{"role": "user", "content": "Hello"}],
-            model="claude-sonnet-4-5-20250929",
-            temperature=1.5,  # Above max, should be clamped to 1.0
-        )
-
-        call_args = mock_client.messages.create.call_args
-        assert call_args.kwargs["extra_body"]["temperature"] == 1.0
+        assert "extra_body" not in call_args.kwargs
 
     def test_completion_with_max_tokens(self, mock_anthropic_response):
         """Test completion with max_tokens."""

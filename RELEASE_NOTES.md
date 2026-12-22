@@ -1,5 +1,17 @@
 # Release Notes
 
+## Version 4.5.0 (22.12.2026)
+
+### [CHG]
+
+- **Claude bekommt keine Temperatur mehr.** Text von Claude trägt ein unsichtbares Wasserzeichen, das ihn als KI-erzeugt erkennbar macht (EU-KI-Verordnung, Artikel 50 Absatz 2). Bei älteren Claude-Modellen kann es fehlen, sobald eine Temperatur gesetzt ist, und die Bibliothek hat bisher immer eine gesendet (Standard 0.7). Das gilt für Anthropic direkt und für LangDocks `anthropic`-Backend. **Auswirkung:** Eine eingestellte Temperatur wirkt bei Claude nicht mehr, Antworten können dadurch etwas anders ausfallen. Das Argument `temperature` wird weiter angenommen. Wer den Wert dringender braucht als die Markierung, übergibt `extra_body={"temperature": 0.2}`.
+- **`list_models()` und `check_model()` sagen das auch.** Für Claude meldet die Modellliste `supports_temperature` als `False` (bisher `None`, also unbekannt), und `check_model()` führt `temperature` unter `adjustments` auf. Oberflächen können die wirkungslose Einstellung damit ausblenden.
+
+### [ADD]
+
+- **Mistral wird um das Wasserzeichen gebeten.** Mistral markiert Text nur, wenn die einzelne Anfrage es verlangt. Zeigt die `base_url` auf Mistrals eigene API (`mistral.ai`, alle Regionen), sendet die Bibliothek jetzt bei jeder Chat-Anfrage `watermarking: true`, auch beim Streaming. `extra_body={"watermarking": False}` schaltet es ab.
+- **Nicht abgedeckt:** Claude und Mistral hinter einem Gateway wie OpenRouter, Mammouth oder LiteLLM. Einzelheiten stehen in `docs/providers.md` unter „Text-Wasserzeichen“.
+
 ## Version 4.4.0 (15.12.2026)
 
 ### [ADD]

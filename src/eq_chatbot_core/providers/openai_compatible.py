@@ -21,6 +21,7 @@ import itertools
 import logging
 from collections.abc import Iterator
 from typing import Any, ClassVar, TypeVar
+from urllib.parse import urlsplit
 
 from eq_chatbot_core.providers import param_learning
 from eq_chatbot_core.providers.base import (
@@ -40,6 +41,11 @@ from eq_chatbot_core.providers.temperature_constraints import clamp_temperature
 from eq_chatbot_core.utils.secret_scrub import scrub_secrets
 
 _logger = logging.getLogger(__name__)
+
+# Mistral marks generated text (EU AI Act Art. 50(2)) only when a request asks for
+# it, for every text model: docs.mistral.ai/inference/watermarking. Other endpoints
+# reject or ignore the parameter, so the endpoint's host decides, not the model.
+MISTRAL_DOMAIN = "mistral.ai"
 
 _Self = TypeVar("_Self", bound="OpenAICompatibleProvider")
 
@@ -248,7 +254,15 @@ class OpenAICompatibleProvider(BaseLLMProvider):
             params["tools"] = tools
 
         params.update(kwargs)
+        if self._is_mistral_endpoint():
+            # The caller's extra_body wins, so ``{"watermarking": False}`` switches it off.
+            params["extra_body"] = {"watermarking": True, **(params.get("extra_body") or {})}
         return params
+
+    def _is_mistral_endpoint(self) -> bool:
+        """Whether requests go to Mistral's own API (any region)."""
+        host = (urlsplit(self._effective_base_url).hostname or "").lower().rstrip(".")
+        return host == MISTRAL_DOMAIN or host.endswith(f".{MISTRAL_DOMAIN}")
 
     def _create(self, params: dict[str, Any]) -> Any:
         """``chat.completions.create`` that learns unsupported parameters.

@@ -87,8 +87,10 @@ def test_anthropic_metadata_comes_from_the_models_api(wire_server, make, path):
     assert reported["name"] == "Reported"
     assert (reported["context_length"], reported["max_output_tokens"]) == (1000, 200)
     assert reported["supports_vision"] is True and reported["supports_reasoning"] is False
-    assert reported["min_temperature"] is None and reported["supports_temperature"] is None
-    assert _unknown_part(by_id["silent"]) == UNKNOWN
+    assert reported["min_temperature"] is None
+    # The library sends Claude no temperature (text watermark), so the setting has no effect.
+    assert reported["supports_temperature"] is False
+    assert _unknown_part(by_id["silent"]) == {**UNKNOWN, "supports_temperature": False}
 
 
 def test_langdock_google_reports_what_gemini_reports(wire_server):

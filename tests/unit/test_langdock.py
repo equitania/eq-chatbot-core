@@ -435,7 +435,7 @@ class TestLangDockAnthropicChatCompletion:
             assert call_kwargs.get("system") == "You are helpful"
 
     def test_completion_with_temperature(self, mock_anthropic_response):
-        """Test completion with temperature for Anthropic."""
+        """The anthropic backend sends no temperature: it can cost the text watermark."""
         mock_anthropic_module = MagicMock()
         mock_client = MagicMock()
         mock_client.messages.create.return_value = mock_anthropic_response
@@ -455,7 +455,7 @@ class TestLangDockAnthropicChatCompletion:
 
             call_kwargs = mock_client.messages.create.call_args.kwargs
             assert "temperature" not in call_kwargs
-            assert call_kwargs["extra_body"]["temperature"] == 0.5
+            assert "extra_body" not in call_kwargs
 
 
 # =============================================================================

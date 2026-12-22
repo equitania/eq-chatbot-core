@@ -12,6 +12,7 @@ from typing import Any
 from eq_chatbot_core.providers import param_learning
 from eq_chatbot_core.providers.anthropic_shared import (
     ANTHROPIC_LEARNABLE,
+    ANTHROPIC_WITHHELD,
     add_web_search,
     convert_messages,
     create_message,
@@ -30,7 +31,6 @@ from eq_chatbot_core.providers.base import (
     ToolDefinition,
     normalize_tools,
 )
-from eq_chatbot_core.providers.temperature_constraints import apply_anthropic_temperature
 
 logger = logging.getLogger(__name__)
 
@@ -268,7 +268,8 @@ class AnthropicProvider(BaseLLMProvider):
             "max_tokens": max_tokens or 4096,
         }
 
-        apply_anthropic_temperature(params, temperature)
+        # ``temperature`` is deliberately not sent: a sampling parameter can cost the
+        # text watermark (EU AI Act Art. 50(2), see anthropic_shared).
 
         if system_prompt:
             params["system"] = system_prompt
@@ -371,7 +372,8 @@ class AnthropicProvider(BaseLLMProvider):
             "max_tokens": max_tokens or 4096,
         }
 
-        apply_anthropic_temperature(params, temperature)
+        # ``temperature`` is deliberately not sent: a sampling parameter can cost the
+        # text watermark (EU AI Act Art. 50(2), see anthropic_shared).
 
         if system_prompt:
             params["system"] = system_prompt
@@ -520,6 +522,10 @@ class AnthropicProvider(BaseLLMProvider):
     def _limit_scope(self) -> str | None:
         return self._learning_scope(self._endpoint())
 
+    def _withheld_parameters(self) -> tuple[str, ...]:
+        """No temperature is sent, see ``anthropic_shared``."""
+        return ANTHROPIC_WITHHELD
+
     def _check_image_part(self, png_base64: str) -> dict[str, Any]:
         """The Messages API's own image block (``_convert_messages`` passes user content through)."""
         return {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": png_base64}}
@@ -560,7 +566,7 @@ class AnthropicProvider(BaseLLMProvider):
         List the models the Anthropic Models API reports, with the limits and
         capabilities it reports; everything else is ``None`` (unknown).
 
-        ``supports_temperature`` is ``False`` once a rejection was learned.
+        ``supports_temperature`` is always ``False``: the library sends none (text watermark).
         """
         try:
             return list_anthropic_models(self.client, self._learning_scope(self._endpoint()), self.provider_name)

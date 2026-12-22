@@ -41,6 +41,10 @@ def clamp_temperature(temperature: float, *, maximum: float = 2.0) -> float:
 def apply_anthropic_temperature(params: dict[str, Any], temperature: float) -> None:
     """Put a temperature clamped to 0–1 where the Anthropic SDK still accepts it.
 
+    The providers no longer call this: a sampling parameter can cost the text
+    watermark (see ``ANTHROPIC_WITHHELD`` in ``anthropic_shared``). It stays for
+    callers that build a Messages API request themselves.
+
     anthropic 1.0.0 removed ``temperature``, ``top_p`` and ``top_k`` from
     ``messages.create()`` / ``messages.stream()``: passing one raises
     ``TypeError``. The value travels in ``extra_body`` instead, as the SDK's

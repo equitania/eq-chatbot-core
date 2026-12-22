@@ -22,6 +22,7 @@ import httpx2
 
 from eq_chatbot_core.providers import param_learning
 from eq_chatbot_core.providers.anthropic_shared import (
+    ANTHROPIC_WITHHELD,
     add_web_search,
     convert_messages,
     create_message,
@@ -40,10 +41,7 @@ from eq_chatbot_core.providers.base import (
     normalize_tools,
 )
 from eq_chatbot_core.providers.openai_compatible import OpenAICompatibleProvider
-from eq_chatbot_core.providers.temperature_constraints import (
-    apply_anthropic_temperature,
-    clamp_temperature,
-)
+from eq_chatbot_core.providers.temperature_constraints import clamp_temperature
 
 _logger = logging.getLogger(__name__)
 
@@ -380,6 +378,10 @@ class LangDockProvider(BaseLLMProvider):
         LangDock (``agent_info``).
         """
         return self.backend == "anthropic"
+
+    def _withheld_parameters(self) -> tuple[str, ...]:
+        """The anthropic backend sends no temperature, see ``anthropic_shared``."""
+        return ANTHROPIC_WITHHELD if self.backend == "anthropic" else ()
 
     def _check_image_part(self, png_base64: str) -> dict[str, Any]:
         """The anthropic backend takes the Messages API's image block, the others OpenAI's."""
@@ -744,7 +746,8 @@ class LangDockProvider(BaseLLMProvider):
                 "max_tokens": max_tokens or 4096,
             }
 
-            apply_anthropic_temperature(params, temperature)
+            # ``temperature`` is deliberately not sent: a sampling parameter can cost the
+            # text watermark (EU AI Act Art. 50(2), see anthropic_shared).
 
             if system_prompt:
                 params["system"] = system_prompt
@@ -1153,7 +1156,8 @@ class LangDockProvider(BaseLLMProvider):
                 "max_tokens": max_tokens or 4096,
             }
 
-            apply_anthropic_temperature(params, temperature)
+            # ``temperature`` is deliberately not sent: a sampling parameter can cost the
+            # text watermark (EU AI Act Art. 50(2), see anthropic_shared).
 
             if system_prompt:
                 params["system"] = system_prompt

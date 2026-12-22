@@ -84,7 +84,8 @@ OpenAI's list includes embedding and audio models. Metadata the provider does no
 `None` (unknown), never a guess; Anthropic's capability fields and OpenRouter's context and
 modality data are passed through where the API reports them. Treat
 `supports_temperature is None` as "allowed — the library adapts"; it becomes `False` once a
-model rejected `temperature`.
+model rejected `temperature`, and is always `False` for Anthropic and LangDock's `anthropic`
+backend, which get no temperature (see [Text watermark](#text-watermark)).
 
 ### Response types
 
@@ -262,7 +263,7 @@ the vendor retires concrete ids over time. At the time of writing: `kimi-latest`
 
 ### Parameter learning
 
-Whether a model accepts `temperature`, wants `max_completion_tokens` instead of `max_tokens`, or takes `reasoning_effort` is not kept in a model list: the library learns it at runtime. This applies to every OpenAI-wire provider (OpenAI, Mammouth, OpenRouter, Local, IONOS, Melious, LiteLLM, Privatemode, LangDock's `openai` backend) and, for `temperature`, to Anthropic and LangDock's `anthropic` backend.
+Whether a model accepts `temperature`, wants `max_completion_tokens` instead of `max_tokens`, or takes `reasoning_effort` is not kept in a model list: the library learns it at runtime. This applies to every OpenAI-wire provider (OpenAI, Mammouth, OpenRouter, Local, IONOS, Melious, LiteLLM, Privatemode, LangDock's `openai` backend) and, for a `temperature` forced through `extra_body`, to Anthropic and LangDock's `anthropic` backend.
 
 - If the endpoint rejects `temperature` as unsupported (Anthropic says "deprecated"), the request is repeated once without it.
 - If it rejects `max_tokens`, the request is repeated once with `max_completion_tokens`. OpenAI itself always gets `max_completion_tokens`.
@@ -324,9 +325,19 @@ Only provider-level ranges are applied; there is no per-model table.
 | Provider | Range | Behavior |
 |----------|-------|----------|
 | OpenAI-wire providers, LangDock `google` | 0–2 | Clamped to `[0, 2]` |
-| Anthropic, LangDock `anthropic` | 0–1 | Clamped to `[0, 1]`, sent in `extra_body` |
+| Anthropic, LangDock `anthropic` | – | Accepted but not sent, see [Text watermark](#text-watermark) |
 
 A model that takes no temperature at all rejects it once; the library drops it and remembers that (see Parameter learning).
+
+### Text watermark
+
+Article 50(2) of the EU AI Act asks providers of AI systems to mark generated text in a machine-readable way. Chat text has no metadata; the mark is an invisible watermark that the model sets while it writes. The library cannot add it afterwards. It only makes sure that its own requests do not prevent it:
+
+- **Anthropic, LangDock `anthropic` backend:** no `temperature` is sent. Older Claude models that still accept one may write unmarked text when it is set; newer models reject it anyway. The `temperature` argument is still accepted, and `check_model()` lists `temperature` in `adjustments`. If you need a temperature more than the mark, pass `extra_body={"temperature": 0.2}`.
+- **Mistral's own API** (a `base_url` on `mistral.ai`): every chat request carries `watermarking: true`, because Mistral marks nothing unless asked. `extra_body={"watermarking": False}` switches it off.
+- **Not covered:** Claude or Mistral behind a gateway (OpenRouter, Mammouth, LiteLLM and others) — there the temperature is still sent and no watermark is requested. OpenAI's text provenance is a setting of the OpenAI organisation or project, not of the request.
+
+Short answers (below about 200 tokens) carry too little text for a detectable mark.
 
 ### Capability matrix
 
@@ -427,7 +438,7 @@ for m in provider.list_models():
 
 Es gibt kein Standardmodell. `model=` wird pro Aufruf übergeben oder einmal an `get_provider(..., model=...)`; fehlt beides, wirft der Aufruf `ModelNotSpecifiedError` (ein `ProviderError`), bevor etwas gesendet wird. Bildgenerierung nimmt `image_model=` (OpenAI, OpenRouter), die Audio-Funktionen von LiteLLM nehmen `tts_model=`, `tts_voice=` und `stt_model=`. Das `agent`-Backend von LangDock braucht kein Modell — das Modell des Agenten ist in LangDock eingestellt.
 
-`list_models()` liefert jedes Modell, das der Provider auflistet — nichts wird nach Namen gefiltert, die Liste von OpenAI enthält also auch Embedding- und Audio-Modelle. Metadaten, die der Provider nicht meldet, sind `None` (unbekannt), nie geraten; die Fähigkeitsfelder von Anthropic und die Kontext- und Modalitätsdaten von OpenRouter werden durchgereicht, wo die API sie meldet. `supports_temperature is None` heißt „erlaubt — die Bibliothek passt sich an“; nach einer Ablehnung wird daraus `False`.
+`list_models()` liefert jedes Modell, das der Provider auflistet — nichts wird nach Namen gefiltert, die Liste von OpenAI enthält also auch Embedding- und Audio-Modelle. Metadaten, die der Provider nicht meldet, sind `None` (unbekannt), nie geraten; die Fähigkeitsfelder von Anthropic und die Kontext- und Modalitätsdaten von OpenRouter werden durchgereicht, wo die API sie meldet. `supports_temperature is None` heißt „erlaubt — die Bibliothek passt sich an“; nach einer Ablehnung wird daraus `False`. Bei Anthropic und LangDocks `anthropic`-Backend steht dort immer `False`, weil sie keine Temperatur bekommen (siehe [Text-Wasserzeichen](#text-wasserzeichen)).
 
 ### Response-Typen
 
@@ -608,7 +619,7 @@ Erstellung: `kimi-latest` / `kimi-k2.6` (256k Kontext, Vision) und `gpt-oss-120b
 
 ### Parameter-Lernen
 
-Ob ein Modell `temperature` annimmt, statt `max_tokens` lieber `max_completion_tokens` will oder `reasoning_effort` versteht, steht in keiner Modellliste: Die Bibliothek lernt es zur Laufzeit. Das gilt für jeden Provider mit OpenAI-Protokoll (OpenAI, Mammouth, OpenRouter, Local, IONOS, Melious, LiteLLM, Privatemode, LangDocks `openai`-Backend) und für `temperature` auch für Anthropic und LangDocks `anthropic`-Backend.
+Ob ein Modell `temperature` annimmt, statt `max_tokens` lieber `max_completion_tokens` will oder `reasoning_effort` versteht, steht in keiner Modellliste: Die Bibliothek lernt es zur Laufzeit. Das gilt für jeden Provider mit OpenAI-Protokoll (OpenAI, Mammouth, OpenRouter, Local, IONOS, Melious, LiteLLM, Privatemode, LangDocks `openai`-Backend) und für eine über `extra_body` erzwungene `temperature` auch für Anthropic und LangDocks `anthropic`-Backend.
 
 - Lehnt der Endpunkt `temperature` als nicht unterstützt ab (Anthropic schreibt „deprecated“), wird die Anfrage einmal ohne wiederholt.
 - Lehnt er `max_tokens` ab, wird sie einmal mit `max_completion_tokens` wiederholt. OpenAI selbst bekommt immer `max_completion_tokens`.
@@ -670,9 +681,19 @@ Es gelten nur Bereiche auf Provider-Ebene; eine Tabelle je Modell gibt es nicht.
 | Provider | Bereich | Verhalten |
 |----------|---------|-----------|
 | Provider mit OpenAI-Protokoll, LangDock `google` | 0–2 | Auf `[0, 2]` begrenzt |
-| Anthropic, LangDock `anthropic` | 0–1 | Auf `[0, 1]` begrenzt, in `extra_body` gesendet |
+| Anthropic, LangDock `anthropic` | – | Wird angenommen, aber nicht gesendet, siehe [Text-Wasserzeichen](#text-wasserzeichen) |
 
 Ein Modell, das gar keine Temperatur annimmt, lehnt sie einmal ab; die Bibliothek lässt sie dann weg und merkt sich das (siehe Parameter-Lernen).
+
+### Text-Wasserzeichen
+
+Artikel 50 Absatz 2 der EU-KI-Verordnung verlangt von Anbietern, erzeugten Text maschinenlesbar zu markieren. Chat-Text hat keine Metadaten; die Markierung ist ein unsichtbares Wasserzeichen, das das Modell beim Schreiben setzt. Nachträglich kann die Bibliothek es nicht ergänzen. Sie sorgt nur dafür, dass ihre eigenen Anfragen es nicht verhindern:
+
+- **Anthropic, LangDocks `anthropic`-Backend:** Es wird keine `temperature` gesendet. Ältere Claude-Modelle, die noch eine annehmen, schreiben damit unter Umständen unmarkierten Text; neuere lehnen sie ohnehin ab. Das Argument `temperature` wird weiter angenommen, und `check_model()` führt `temperature` unter `adjustments` auf. Wer die Temperatur dringender braucht als die Markierung, übergibt `extra_body={"temperature": 0.2}`.
+- **Mistrals eigene API** (eine `base_url` auf `mistral.ai`): Jede Chat-Anfrage enthält `watermarking: true`, denn Mistral markiert nur auf Anforderung. `extra_body={"watermarking": False}` schaltet es ab.
+- **Nicht abgedeckt:** Claude oder Mistral hinter einem Gateway (OpenRouter, Mammouth, LiteLLM und andere) — dort wird die Temperatur weiter gesendet und kein Wasserzeichen angefordert. Bei OpenAI ist die Textherkunft eine Einstellung der OpenAI-Organisation oder des Projekts, nicht der Anfrage.
+
+Kurze Antworten (unter etwa 200 Tokens) enthalten zu wenig Text für eine erkennbare Markierung.
 
 ### Capability-Matrix
 
