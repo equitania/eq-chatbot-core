@@ -28,8 +28,10 @@ jobs:
       - name: Create venv
         run: uv venv --python 3.12
 
+      # realtime is needed for mypy: without websockets installed, the optional
+      # import in realtime/websocket_client.py is reported as [no-redef].
       - name: Install dev dependencies
-        run: uv pip install -e ".[dev,security,pdf,image,rag,server]"
+        run: uv pip install -e ".[dev,security,pdf,image,rag,server,realtime]"
 
       - name: Run ruff lint
         run: uv run ruff check src/ tests/
@@ -80,8 +82,12 @@ jobs:
       # --strict is deliberately NOT set: it turns that unresolvable entry into a
       # failure, so every release commit would have gone red before publishing.
       # Dropping it does not weaken the gate — a real advisory still exits 1.
+      # Triaged exception, 22.12.2026: CVE-2026-137940 (Pillow 13.0.0, latest) is a
+      # crash in ImageMath divide/modulo. Neither this package nor a dependency uses
+      # ImageMath; tests/unit/test_no_imagemath.py guards that. No fixed release
+      # exists yet: remove the exception and raise the Pillow floor once it does.
       - name: Run pip-audit
-        run: uv run pip-audit --skip-editable
+        run: uv run pip-audit --skip-editable --ignore-vuln CVE-2026-137940
 
   test:
     name: Tests (Python ${{ matrix.python-version }})
